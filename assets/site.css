@@ -1,5 +1,5 @@
 /* One palette for the whole site. The painting in grove.js reads these same colours. */
-:root {
+:root, .retro {
   --sky-1: #78afc4; --sky-2: #b5d0c4; --sky-3: #f9dca6; --sky-4: #ffc27d; --glow: #fff3d2;
   --hill-far: #a3ac83; --hill-near: #7d9450; --field-1: #8a9c45; --field-2: #2c4721; --leaf-1: #274a24; --leaf-2: #6f9438; --trunk: #5b3d26;
   --rind: #e96d12; --fruit: #f5821f; --flesh-1: #ff9a2b; --flesh-2: #ffbf56; --pith: #fff6e0;
@@ -106,7 +106,33 @@ pre code { padding: 0; background: none; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem; padding: 2rem max(1.25rem, 50% - 21.75rem) 2.25rem; background: linear-gradient(var(--leaf-1), var(--field-2)); color: var(--pith); }
 footer a { color: var(--flesh-2); }
 footer p { margin: 0; }
-footer a + a { margin-left: 1rem; }
+footer a + a, .play { margin-left: 1rem; }
+.play { padding: 0; border: 0; background: none; color: var(--flesh-2); font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+
+.games { width: min(44rem, 100vw - 1.5rem); max-height: calc(100svh - 1.5rem); padding: 1.25rem; border: 0; border-radius: 1.25rem; background: var(--paper); color: var(--ink); }
+.games::backdrop { background: color-mix(in srgb, var(--bar) 75%, transparent); }
+.games [hidden] { display: none !important; }
+.games button { border: 0; border-radius: .7rem; font: 600 1rem system-ui, sans-serif; cursor: pointer; }
+.games-head { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.games-head h2 { flex: 1; margin: 0; font-size: 1.75rem; }
+.games-head button { min-height: 2.75rem; padding: 0 1rem; background: var(--code); color: var(--ink); }
+.games-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.games-list button { display: grid; gap: .35rem; width: 100%; height: 100%; padding: .75rem; background: var(--code); color: var(--ink); text-align: left; }
+.games-list button:hover { background: var(--line); }
+.games-list small { min-height: 1.3em; color: var(--soft); font-weight: 500; font-size: .875rem; }
+.games-list canvas { width: 100%; height: 8.5rem; object-fit: contain; border-radius: .5rem; background: var(--bark); image-rendering: pixelated; }
+.games-info { display: flex; gap: 1.25rem; justify-content: center; min-height: 1.65em; margin: 0 0 .5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.games-screen { position: relative; display: grid; place-items: center; }
+.games-screen canvas { width: min(100%, (100svh - 17rem) * var(--ratio, 1)); border-radius: .5rem; image-rendering: pixelated; touch-action: none; }
+.games-note { position: absolute; display: grid; gap: .75rem; justify-items: center; padding: 1.25rem 1.75rem; border-radius: 1rem; background: var(--paper); font-size: 1.25rem; }
+.games-note button { min-height: 2.75rem; padding: 0 1.25rem; background: var(--flesh-1); color: var(--bark); }
+.games-how { margin: .75rem 0 0; color: var(--soft); font-size: 1rem; text-align: center; text-wrap: balance; }
+.games-pad { display: none; }
+@media (pointer: coarse) {
+  .games-pad { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin-top: .75rem; }
+  .games-pad button { min-height: 3.5rem; background: var(--code); color: var(--ink); font-size: 1.25rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .games-screen canvas { width: min(100%, (100svh - 21rem) * var(--ratio, 1)); }
+}
 
 @media print {
   @page { margin: 16mm; }

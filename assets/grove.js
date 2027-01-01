@@ -1,11 +1,13 @@
 // An orange grove painted one brush stroke at a time. The sun is a citrus slice, half peeled.
 const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)');
 const paint = document.getElementById('paint'), grass = document.getElementById('grass');
-const P = paint.getContext('2d'), G = grass.getContext('2d');
+const sunny = document.getElementById('sun'), ground = document.getElementById('ground');
+const P = paint.getContext('2d'), U = sunny.getContext('2d'), L = ground.getContext('2d'), G = grass.getContext('2d');
 const TAU = Math.PI * 2, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
 let W, H, S, queue = [], blades = [], frame = 0, done = 0, began = 0, pointer = -1e4, seed;
 let trees = [], oranges = [], sprite, shade, floor, held = null, shaken = null, trail = [], last = 0, nextDrop = 0, shown = false;
+let sun, land = 0, rising = 0, risen = false;
 const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const css = (c, j = 0) => { const d = (rnd() - .5) * j; return `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, v + d)))).join()})`; };
 const dab = (x, y, a, len, w, c, j = 18) => queue.push([x, y, Math.cos(a) * len / 2, Math.sin(a) * len / 2, w, css(c, j)]);
@@ -33,22 +35,31 @@ function compose() {
     layer.forEach(a => dab(...a, 20));
   }
 
-  // the slice
-  for (let i = 0; i < 2200; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r * .93; dab(sx + Math.cos(a) * d, sy + Math.sin(a) * d, a + Math.PI / 2, r * .12, r * .06, C.pith, 12); }
+  // the slice, painted around its own centre so it can move
+  const from = queue.length, k = r / 91, rindDab = (x, y, a) => dab(x * k, y * k, a, 11 * k, 4.5 * k, mix(C.rind, C.flesh[1], rnd() * .45), 18);
+  for (let i = 0; i < 2200; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r * .93; dab(Math.cos(a) * d, Math.sin(a) * d, a + Math.PI / 2, r * .12, r * .06, C.pith, 12); }
   for (let s = 0; s < 8; s++) for (let i = 0; i < 260; i++) {
     const d = r * (.2 + .58 * Math.sqrt(rnd())), room = Math.PI / 8 - Math.asin(Math.min(.38, r * .062 / d));
     const a = s * Math.PI / 4 + .2 + (rnd() * 2 - 1) * room;
-    dab(sx + Math.cos(a) * d, sy + Math.sin(a) * d, a, r * .1, r * .035, mix(C.flesh[0], C.flesh[1], rnd()), 16);
+    dab(Math.cos(a) * d, Math.sin(a) * d, a, r * .1, r * .035, mix(C.flesh[0], C.flesh[1], rnd()), 16);
   }
-  // rind still on the slice, then the strip that is coming away
-  const k = r / 91, strip = [];
-  for (let a = 100; a <= 360; a += 1.2) strip.push([91 * Math.cos(a * TAU / 360), 91 * Math.sin(a * TAU / 360)]);
+  // rind that stays on
+  for (let a = 100; a <= 360; a += 1.2) for (let n = 0; n < 4; n++) { const t = a * TAU / 360, d = 91 + (rnd() - .5) * 7; rindDab(Math.cos(t) * d, Math.sin(t) * d, t + Math.PI / 2); }
+  const art = picture(queue.splice(from), -r * 1.15, -r * 1.15, r * 2.3, r * 2.3);
+  // rind that peels: a chain of short links, each knowing its direction when wrapped and when curled
+  const curl = [[91, 0]], links = [];
   for (const [a, b, c, d] of [[[91, 0], [91, 40], [128, 62], [124, 104]], [[124, 104], [121, 136], [78, 136], [80, 108]], [[80, 108], [81, 92], [102, 92], [102, 106]]])
-    for (let t = .03; t <= 1; t += .03) { const u = 1 - t; strip.push([0, 1].map(i => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i])); }
-  for (let i = 1; i < strip.length; i++) for (let n = 0; n < 4; n++) {
-    const [x, y] = strip[i], [u, v] = strip[i - 1];
-    dab(sx + (x + (rnd() - .5) * 7) * k, sy + (y + (rnd() - .5) * 7) * k, Math.atan2(y - v, x - u), 11 * k, 4.5 * k, mix(C.rind, C.flesh[1], rnd() * .45), 18);
+    for (let t = .03; t <= 1; t += .03) { const u = 1 - t; curl.push([0, 1].map(i => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i])); }
+  let turn = Math.PI / 2;
+  for (let i = 1; i < curl.length; i++) {
+    const dx = curl[i][0] - curl[i - 1][0], dy = curl[i][1] - curl[i - 1][1], t = i / (curl.length - 1), a = Math.atan2(dy, dx);
+    turn = a + Math.round((turn - a) / TAU) * TAU;
+    const mark = queue.length;
+    for (let n = 0; n < 4; n++) rindDab((rnd() - .5) * 7, (rnd() - .5) * 7, 0);
+    links.push({ t, on: Math.PI / 2 + t * 100 * TAU / 360, off: turn, onLen: 91 * 100 * TAU / 360 / (curl.length - 1), offLen: Math.hypot(dx, dy), dabs: queue.splice(mark) });
   }
+  sun = { x: sx, y: sy, r, k, art, links, below: hy + r * 1.3 };
+  land = queue.length;
 
   // hills
   for (const [edge, col, end] of [[far, C.far, hy], [near, C.near, hy + 8]])
@@ -100,7 +111,8 @@ function line(g, [x, y, dx, dy, w, c]) { g.strokeStyle = c; g.lineWidth = w; g.b
 
 function stroke(n) {
   P.lineCap = 'round';
-  for (; done < Math.min(n, queue.length); done++) line(P, queue[done]);
+  L.lineCap = 'round';
+  for (; done < Math.min(n, queue.length); done++) line(done < land ? P : L, queue[done]);
 }
 
 // Strokes painted onto their own small canvas, for things that move.
@@ -109,6 +121,22 @@ function picture(strokes, x, y, w, h) {
   c.width = w * k; c.height = h * k; g.scale(k, k); g.translate(-x, -y); g.lineCap = 'round';
   strokes.forEach(s => line(g, s));
   return { c, x, y, w, h };
+}
+
+// The big orange. rise: 0 is under the ground, 1 is in the sky. peel: 0 is fully wrapped, 1 is the finished curl.
+function drawSun(rise, peel) {
+  const back = (t, s) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2, up = back(rise, .9);
+  U.clearRect(0, 0, W, H);
+  U.save(); U.translate(sun.x, sun.below + (sun.y - sun.below) * up); U.rotate((rise - 1) * (1 - rise) * 4); U.lineCap = 'round';
+  U.drawImage(sun.art.c, sun.art.x, sun.art.y, sun.art.w, sun.art.h);
+  let x = 91, y = 0;
+  for (const l of sun.links) {
+    // it springs away from the fruit first, then the tip curls up
+    const e = back(clamp(peel * 1.7 - l.t * .7, 0, 1), 1.3), a = l.on + (l.off - l.on) * e, len = l.onLen + (l.offLen - l.onLen) * e;
+    x += Math.cos(a) * len; y += Math.sin(a) * len;
+    U.save(); U.translate(x * sun.k, y * sun.k); U.rotate(a); l.dabs.forEach(d => line(U, d)); U.restore();
+  }
+  U.restore();
 }
 
 function drawOrange(o, x = o.x, y = o.y) {
@@ -203,8 +231,13 @@ const moving = () => held || shaken || trees.some(t => Math.abs(t.v) + Math.abs(
 
 function tick(time) {
   began ||= time;
-  if (done < queue.length) stroke(Math.ceil(queue.length * (time - began) / 1600));
-  if (scrollY < H) {
+  if (done < queue.length) stroke(Math.ceil(queue.length * (time - began) / (risen ? 1600 : 1100)));
+  else if (!risen) {
+    rising ||= time;
+    const t = time - rising; risen = t > 3100;
+    drawSun(clamp(t / 1500, 0, 1), clamp((t - 1350) / 1700, 0, 1));
+  }
+  if (scrollY < H && !document.querySelector('dialog[open]')) {
     const dt = Math.min(.05, (time - last) / 1000 || 0), n = Math.ceil(dt * 120);
     for (let i = 0; i < n; i++) step(dt / n);
     // ripe ones let go by themselves, until there are enough in the grass
@@ -223,14 +256,15 @@ function tick(time) {
 function start(animate) {
   cancelAnimationFrame(frame);
   compose(); done = began = 0;
-  if (!animate || still.matches) stroke(queue.length);
+  if (!animate || still.matches) { stroke(queue.length); risen = true; }
+  if (risen) drawSun(1, 1);
   frame = 0; still.matches ? wind(0) : frame = requestAnimationFrame(tick);
 }
 
 function size() {
   const box = paint.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.5);
   W = box.width; H = box.height; oranges = []; held = shaken = null;
-  for (const c of [paint, grass]) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
+  for (const c of [paint, sunny, ground, grass]) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
 }
 
 // Colours come from the palette in site.css, so the painting always matches the pages.

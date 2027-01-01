@@ -33,7 +33,7 @@
 {{ content }}
 <footer>
   <p>Bilal Tahir, Lahore</p>
-  <p><a href="https://github.com/bilaltahir21">GitHub</a> <a href="https://www.linkedin.com/in/bilaltahir2178/">LinkedIn</a></p>
+  <p><a href="https://github.com/bilaltahir21">GitHub</a> <a href="https://www.linkedin.com/in/bilaltahir2178/">LinkedIn</a> <button class="play" type="button" aria-keyshortcuts="g" title="Games (G)">Games</button></p>
 </footer>
 <script>
   function toggleScene() {
@@ -43,9 +43,13 @@
     dispatchEvent(new Event('scenechange'));
   }
   document.querySelector('.scene').addEventListener('click', toggleScene);
-  // D switches dark mode, but not while typing or as part of a shortcut such as Cmd+D
+  const openGames = () => import('/assets/games.js').then(m => m.toggle());
+  document.querySelector('.play').addEventListener('click', openGames);
+  // D switches dark mode and G opens the games, but not while typing or as part of a shortcut such as Cmd+D
   addEventListener('keydown', e => {
-    if (e.key.toLowerCase() === 'd' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.('input, textarea, select, [contenteditable]')) toggleScene();
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (e.key.toLowerCase() === 'd') toggleScene();
+    if (e.key.toLowerCase() === 'g') openGames();
   });
 </script>
 </body>
