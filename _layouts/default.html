@@ -27,7 +27,8 @@
   <nav aria-label="Main">
     <a href="/blog/"{% if page.url contains '/blog/' %} aria-current="page"{% endif %}>Blog</a>
     <a href="/resume/"{% if page.url == '/resume/' %} aria-current="page"{% endif %}>Resume</a>
-    <button class="scene" type="button" aria-label="Dark mode" aria-keyshortcuts="d" title="Dark mode (D)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    <button class="mute icon" type="button" aria-label="Sound" aria-pressed="true" aria-keyshortcuts="m" title="Sound (M)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="on"><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></g><path class="off" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
+    <button class="scene icon" type="button" aria-label="Dark mode" aria-keyshortcuts="d" title="Dark mode (D)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
   </nav>
 </header>
 {{ content }}
@@ -35,21 +36,24 @@
   <p>M Bilal Tahir, Pakistan</p>
   <p><a href="https://github.com/bilaltahir21">GitHub</a> <a href="https://www.linkedin.com/in/bilaltahir2178/">LinkedIn</a> <button class="play" type="button" aria-keyshortcuts="g" title="Games (G)">Games</button></p>
 </footer>
+<script src="/assets/sound.js"></script>
 <script>
   function toggleScene() {
     const root = document.documentElement, next = root.dataset.scene === 'dusk' ? 'morning' : 'dusk';
     root.dataset.scene = next;
     try { localStorage.scene = next } catch {}
+    window.sound?.(next);
     dispatchEvent(new Event('scenechange'));
   }
   document.querySelector('.scene').addEventListener('click', toggleScene);
   const openGames = () => import('/assets/games.js').then(m => m.toggle());
   document.querySelector('.play').addEventListener('click', openGames);
-  // D switches dark mode and G opens the games, but not while typing or as part of a shortcut such as Cmd+D
+  // D switches dark mode, M mutes and G opens the games, but not while typing or as part of a shortcut such as Cmd+D
   addEventListener('keydown', e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     if (e.key.toLowerCase() === 'd') toggleScene();
     if (e.key.toLowerCase() === 'g') openGames();
+    if (e.key.toLowerCase() === 'm') toggleSound();
   });
 </script>
 </body>

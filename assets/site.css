@@ -30,7 +30,10 @@ a { color: var(--link); text-underline-offset: .2em; }
 nav { display: flex; align-items: center; gap: clamp(.75rem, 3vw, 2rem); font-weight: 500; }
 nav a { padding: .5rem 0; text-decoration: none; }
 nav a:hover, nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; }
-.scene { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.mute[aria-pressed="true"] .off, .mute[aria-pressed="false"] .on { display: none; }
+.icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
+@media (max-width: 500px) { nav { gap: .5rem; } nav .icon { width: 2.25rem; } nav .icon + .icon { margin-left: -.5rem; } }
+@media (max-width: 359px) { .name { font-size: 0; } }
 
 .home .top { position: absolute; inset: 0 0 auto; z-index: 2; }
 .hero { position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; background: var(--sky); }

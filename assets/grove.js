@@ -198,18 +198,21 @@ function wind(time) {
 }
 
 // --- physics, in pixels and seconds ---
+const play = (name, v) => window.sound?.(name, v);
 const GRAVITY = 2200, TOP_SPEED = 3800;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 function drop(o) {
   const t = trees[o.tree];
-  o.vx = t.v * (t.base - o.hy) * .6; o.vy = 0; o.w = (Math.random() - .5) * 4; o.tree = -1;
+  o.vx = t.v * (t.base - o.hy) * .6; o.vy = 0; o.w = (Math.random() - .5) * 4; o.tree = -1; play('knock', .1);
 }
 
 function step(dt) {
   for (const t of trees) {
     const pull = shaken && shaken.tree === t, goal = pull ? clamp((shaken.x - shaken.from) / (t.base - t.cy), -.4, .4) : 0;
+    const was = t.v;
     t.v += ((goal - t.s) * (pull ? 700 : 210) - t.v * (pull ? 34 : 4.5)) * dt; t.s += t.v * dt;
+    if (was * t.v < 0 && Math.abs(t.s) > .05) play('rustle', Math.abs(t.s) * 2.5 * t.q / trees.at(-1).q);
     const rate = (Math.abs(t.v) - 1.1) * .7;
     if (rate > 0) for (const o of oranges) if (trees[o.tree] === t && Math.random() < rate * dt) drop(o);
   }
@@ -224,6 +227,9 @@ function step(dt) {
     }
     o.vy += GRAVITY * Math.max(.3, o.R / full) * dt; o.vx *= 1 - .12 * dt; o.vy *= 1 - .12 * dt;
     o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.w * dt;
+    const size = o.R / full, side = (o.x < o.r || o.x > W - o.r) && Math.abs(o.vx) > 120;
+    if (side) play('wall', Math.abs(o.vx) / 2600 * size);
+    if (o.y > o.floor - o.r && o.vy > 170) play('thud', o.vy / 1900 * size);
     if (o.x < o.r) { o.x = o.r; o.vx = Math.abs(o.vx) * .72; o.w *= -.5; }
     if (o.x > W - o.r) { o.x = W - o.r; o.vx = -Math.abs(o.vx) * .72; o.w *= -.5; }
     if (o.y < o.r) { o.y = o.r; o.vy = Math.abs(o.vy) * .6; }
@@ -242,6 +248,7 @@ function step(dt) {
     const fix = Math.max(0, gap - d - .3) * .7 / m;
     a.x -= nx * fix * ma; a.y -= ny * fix * ma; b.x += nx * fix * mb; b.y += ny * fix * mb;
     const hit = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (hit < -160) play('knock', -hit / 1800 * a.R / full);
     if (hit < 0) { const k = -hit * (hit < -90 ? 1.5 : 1) / m; a.vx -= nx * k * ma; a.vy -= ny * k * ma; b.vx += nx * k * mb; b.vy += ny * k * mb; }
   }
   // a pile must not push anyone through the ground or the sides
@@ -327,7 +334,7 @@ hero.addEventListener('pointerdown', e => {
   if (e.button || busy(e) || held || shaken) return;
   const p = spot(e), o = orangeAt(p, e.pointerType === 'touch' ? 16 : 5), t = !o && treeAt(p);
   if (!o && !t) return;
-  if (o) { if (o.lane < 2) { o.lane = 2; o.floor = floor; o.R = full * (.88 + Math.random() * .24); } o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; }
+  if (o) { if (o.lane < 2) { o.lane = 2; o.floor = floor; o.R = full * (.88 + Math.random() * .24); } o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; play('pluck'); } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; play('rustle', .5); }
   trail = [[e.timeStamp, ...p]];
   hero.setPointerCapture(e.pointerId); hero.classList.add('holding');
   if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
@@ -343,6 +350,7 @@ function release(e) {
     const a = trail[0], b = trail.at(-1), t = (b[0] - a[0]) / 1000, fresh = e.timeStamp - b[0] < 70 && t > .004;
     held.vx = fresh ? clamp((b[1] - a[1]) / t, -TOP_SPEED, TOP_SPEED) : 0; held.vy = fresh ? clamp((b[2] - a[2]) / t, -TOP_SPEED, TOP_SPEED) : 0;
     held.w = held.vx / held.r * .5;
+    const speed = Math.hypot(held.vx, held.vy); if (speed > 500) play('throw', speed / TOP_SPEED);
   }
   held = shaken = null; hero.classList.remove('holding');
 }

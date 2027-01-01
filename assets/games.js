@@ -6,6 +6,7 @@ const box = (g, c, x, y, w, h) => { g.fillStyle = K[c]; g.fillRect(Math.round(x)
 const art = (g, rows, x, y, map) => rows.forEach((row, j) => [...row].forEach((ch, i) => map[ch] && box(g, map[ch], Math.round(x) + i, Math.round(y) + j, 1, 1)));
 const ORANGE = ['...gg...', '..ogoo..', '.oooollo', 'ooooollo', 'oooooooo', 'rooooooo', '.rrooor.', '..rrrr..'];
 const BUG = [['.x....x.', '..xxxx..', '.x.xx.x.', 'xxxxxxxx', 'x.xxxx.x', '..x..x..'], ['.x....x.', 'x.xxxx.x', 'xx.xx.xx', '.xxxxxx.', '..xxxx..', '.x....x.']];
+const sfx = name => window.sound?.(name);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = a => a[Math.random() * a.length | 0];
 
@@ -56,7 +57,7 @@ export const GAMES = {
           if (ball.y < 2) { ball.y = 2; ball.vy = Math.abs(ball.vy); }
           if (ball.vy > 0 && ball.y > 164 && py <= 168 && Math.abs(ball.x - x) < 17) {
             const s = Math.min(210, Math.hypot(ball.vx, ball.vy) * 1.02), a = clamp((ball.x - x) / 16, -1, 1) * 1.05;
-            ball.y = 164; ball.vx = Math.sin(a) * s; ball.vy = -Math.cos(a) * s;
+            sfx('hit'); ball.y = 164; ball.vx = Math.sin(a) * s; ball.vy = -Math.cos(a) * s;
           }
           const hit = bricks.findIndex(b => ball.x > b.x - 1.5 && ball.x < b.x + 17.5 && ball.y > b.y - 1.5 && ball.y < b.y + 9.5);
           if (hit >= 0) {
@@ -91,7 +92,7 @@ export const GAMES = {
       cells(now, (x, y) => { if (y >= 0) grid[y][x] = INKS[now.k]; });
       let n = 0; for (let y = 19; y >= 0; y--) if (grid[y].every(Boolean)) { grid.splice(y, 1); grid.unshift(Array(10).fill(null)); n++; y++; }
       if (n) { lines += n; api.score(points += [0, 100, 300, 500, 800][n]); }
-      wait = 0; spawn();
+      sfx('hit'); wait = 0; spawn();
     };
     spawn();
     return {
@@ -130,7 +131,7 @@ export const GAMES = {
         if ((pause -= dt) > 0) return;
         ball.x += ball.vx * dt; ball.y += ball.vy * dt;
         if (ball.y < 2) { ball.y = 2; ball.vy = Math.abs(ball.vy); } if (ball.y > 138) { ball.y = 138; ball.vy = -Math.abs(ball.vy); }
-        const back = (edge, pad, way) => { const s = Math.min(260, Math.hypot(ball.vx, ball.vy) * 1.06), a = clamp((ball.y - pad) / 14, -1, 1) * .95; ball.x = edge; ball.vx = Math.cos(a) * s * way; ball.vy = Math.sin(a) * s; };
+        const back = (edge, pad, way) => { sfx('hit'); const s = Math.min(260, Math.hypot(ball.vx, ball.vy) * 1.06), a = clamp((ball.y - pad) / 14, -1, 1) * .95; ball.x = edge; ball.vx = Math.cos(a) * s * way; ball.vy = Math.sin(a) * s; };
         if (ball.vx < 0 && ball.x < 13 && ball.x > 4 && Math.abs(ball.y - me) < 15) back(13, me, 1);
         if (ball.vx > 0 && ball.x > 187 && ball.x < 196 && Math.abs(ball.y - it) < 15) back(187, it, -1);
         if (ball.x < -4) { theirs++; serve(1); point(); } else if (ball.x > 204) { mine++; serve(-1); point(); }
@@ -153,7 +154,7 @@ export const GAMES = {
       update(dt) {
         if (api.mouse.moved) x = api.mouse.x;
         x = clamp(x + ((api.keys.has('ArrowRight') ? 1 : 0) - (api.keys.has('ArrowLeft') ? 1 : 0)) * 110 * dt, 6, 154);
-        cool -= dt; safe -= dt; if (api.keys.has(' ') && cool <= 0) { cool = .32; shots.push({ x, y: 152 }); }
+        cool -= dt; safe -= dt; if (api.keys.has(' ') && cool <= 0) { cool = .32; sfx('tick'); shots.push({ x, y: 152 }); }
         for (const s of shots) s.y -= 150 * dt; for (const b of bites) b.y += (55 + wave * 6) * dt;
         wait += dt;
         if (wait > Math.max(.06, .62 * bugs.length / 32)) {
@@ -208,14 +209,14 @@ function menu() {
 
 function play(which) {
   cancelAnimationFrame(loop); id = which; const G = GAMES[id]; colours();
-  let points = 0;
+  let points = 0, left = 0;
   api = { keys: new Set(), mouse: { x: 0, y: 0, moved: false },
-    score(n) { points = n; show('score', `Score ${n}`); }, lives(n) { show('lives', `Lives ${n}`); }, text(t) { show('score', t); },
-    over(text) { state = 'over'; show('best', best(id, points) ? `Best ${best(id, points)}` : ''); say(text, 'Play again'); } };
+    score(n) { points = n; sfx('score'); show('score', `Score ${n}`); }, lives(n) { if (n < left) sfx('lose'); left = n; show('lives', `Lives ${n}`); }, text(t) { if (state === 'playing') sfx('score'); show('score', t); },
+    over(text) { state = 'over'; sfx(text.startsWith('You') ? 'win' : 'over'); show('best', best(id, points) ? `Best ${best(id, points)}` : ''); say(text, 'Play again'); } };
   $('.games-list').hidden = true; $('.games-play').hidden = false; $('[data-do=back]').hidden = false; $('#games-title').textContent = G.name; $('.games-how').textContent = G.how + ' P to pause.';
   view.width = G.w; view.height = G.h; view.style.aspectRatio = `${G.w} / ${G.h}`; view.style.setProperty('--ratio', G.w / G.h);
   show('score', 'Score 0'); show('lives', ''); show('best', best(id, 0) ? `Best ${best(id, 0)}` : '');
-  note.hidden = true; state = 'playing'; game = G.make(api); view.focus(); last = performance.now(); loop = requestAnimationFrame(frame);
+  note.hidden = true; state = 'ready'; game = G.make(api); state = 'playing'; view.focus(); last = performance.now(); loop = requestAnimationFrame(frame);
 }
 
 function say(text, button) { note.querySelector('strong').textContent = text; note.querySelector('button').textContent = button; note.hidden = false; }
@@ -229,7 +230,7 @@ function frame(time) {
 }
 
 const again = () => state === 'paused' ? pause(false) : play(id);
-export function toggle() { if (ui.open) ui.close(); else { ui.showModal(); menu(); $('[data-game]').focus(); } }
+export function toggle() { if (ui.open) ui.close(); else { sfx('open'); ui.showModal(); menu(); $('[data-game]').focus(); } }
 
 ui.addEventListener('close', () => { cancelAnimationFrame(loop); state = 'menu'; game = null; });
 ui.addEventListener('cancel', e => { if (state !== 'menu') { e.preventDefault(); menu(); } });
