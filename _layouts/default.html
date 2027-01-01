@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/atom+xml" title="{{ site.title | escape }}" href="/feed.xml">
 <link rel="icon" href="/assets/slice.svg">
-<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/site.css?v={{ site.time | date: '%s' }}">
 <script>
   let saved; try { saved = localStorage.scene } catch {}
   document.documentElement.dataset.scene = ['morning', 'dusk'].includes(saved) ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dusk' : 'morning';
@@ -34,7 +34,7 @@
   </nav>
 </header>
 {{ content }}
-<script src="/assets/sound.js"></script>
+<script src="/assets/sound.js?v={{ site.time | date: '%s' }}"></script>
 <script>
   function toggleScene() {
     const root = document.documentElement, next = root.dataset.scene === 'dusk' ? 'morning' : 'dusk';
@@ -51,7 +51,7 @@
     const down = e.touches[0].clientY - fromY, top = panel ? panel.scrollTop : scrollY;
     if (e.cancelable && e.touches.length === 1 && top <= 0 && down > 0 && down >= Math.abs(e.touches[0].clientX - fromX)) e.preventDefault();
   }, { passive: false });
-  const openGames = () => import('/assets/games.js').then(m => m.toggle());
+  const openGames = () => import("/assets/games.js?v={{ site.time | date: '%s' }}").then(m => m.toggle());
   document.querySelectorAll('[data-games]').forEach(b => b.addEventListener('click', openGames));
   // D switches dark mode, M mutes and G opens the games, but not while typing or as part of a shortcut such as Cmd+D
   addEventListener('keydown', e => {
