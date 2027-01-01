@@ -1,10 +1,4 @@
 // An orange grove painted one brush stroke at a time. The sun is a citrus slice, half peeled.
-const SCENES = {
-  morning: { sky: ['#78afc4', '#b5d0c4', '#f9dca6', '#ffc27d'], glow: '#fff3d2', far: '#a3ac83', near: '#7d9450', field: ['#8a9c45', '#2c4721'],
-             leaf: ['#274a24', '#6f9438'], trunk: '#5b3d26', fruit: '#f5821f', pith: '#fff6e0', flesh: ['#ff9a2b', '#ffbf56'], rind: '#e96d12', bloom: ['#fff6e6', '#ffd257', '#f5903a'] },
-  dusk:    { sky: ['#15133a', '#3d2456', '#95404f', '#e57a45'], glow: '#ffb46a', far: '#4b2f4f', near: '#2c2b3c', field: ['#34452b', '#0c160e'],
-             leaf: ['#101f19', '#33502f'], trunk: '#21151a', fruit: '#e5701c', pith: '#ffe6bf', flesh: ['#f68a20', '#ffb145'], rind: '#dd5f0e', bloom: ['#d9c9ea', '#e0a23e', '#b3567a'] }
-};
 const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)');
 const paint = document.getElementById('paint'), grass = document.getElementById('grass');
 const P = paint.getContext('2d'), G = grass.getContext('2d');
@@ -128,7 +122,13 @@ function size() {
   for (const c of [paint, grass]) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
 }
 
-function scene() { S = SCENES[root.dataset.scene]; start(true); }
+// Colours come from the palette in site.css, so the painting always matches the pages.
+function scene() {
+  const css = getComputedStyle(root), c = n => css.getPropertyValue('--' + n).trim(), all = (n, k) => Array.from({ length: k }, (_, i) => c(`${n}-${i + 1}`));
+  S = { sky: all('sky', 4), glow: c('glow'), far: c('hill-far'), near: c('hill-near'), field: all('field', 2), leaf: all('leaf', 2), trunk: c('trunk'),
+        fruit: c('fruit'), pith: c('pith'), flesh: all('flesh', 2), rind: c('rind'), bloom: all('bloom', 3) };
+  start(true);
+}
 
 addEventListener('pointermove', e => { pointer = e.clientX; });
 document.addEventListener('pointerleave', () => { pointer = -1e4; });
