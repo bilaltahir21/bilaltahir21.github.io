@@ -1,0 +1,12 @@
+title: Bilal Tahir
+description: Senior software engineer in Lahore, writing about building with AI, backend systems and startup life.
+url: https://peelku.com
+permalink: /blog/:title/
+# Set to false to hide the site from search engines.
+launched: true
+exclude: [CLAUDE.md, README.md, Gemfile, Gemfile.lock]
+defaults:
+  - scope: { path: "", type: posts }
+    values: { layout: post }
+  - scope: { path: "", type: drafts }
+    values: { layout: post }
