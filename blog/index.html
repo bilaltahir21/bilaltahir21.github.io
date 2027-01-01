@@ -1,11 +1,12 @@
 ---
 layout: default
 title: Blog
-description: Posts by M Bilal Tahir.
+seo_title: Blog by Muhammad Bilal Tahir | AI, backend and startups
+description: Muhammad Bilal Tahir writes about building with AI, backend systems in Python and AWS, and life as a founding engineer.
 ---
 <main id="main" class="page">
   <h1>Blog</h1>
-  <p class="by">By M Bilal Tahir, on building with AI, backend systems and startup life.</p>
+  <p class="by">By Muhammad Bilal Tahir, on building with AI, backend systems and startup life.</p>
   {% if site.posts.size > 0 %}
   <ul class="posts">
     {% for post in site.posts %}<li><a href="{{ post.url }}">{{ post.title }}</a> <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time></li>

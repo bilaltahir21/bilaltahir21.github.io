@@ -1,0 +1,51 @@
+{% comment %} Tells search engines who the site belongs to. Only facts that are already on the resume. {% endcomment %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": "https://peelku.com/#bilal",
+      "name": "Muhammad Bilal Tahir",
+      "alternateName": ["Bilal Tahir", "M Bilal Tahir"],
+      "url": "https://peelku.com/",
+      "email": "mailto:hello@peelku.com",
+      "jobTitle": "Senior Software Engineer",
+      "description": {{ site.description | jsonify }},
+      "address": { "@type": "PostalAddress", "addressCountry": "PK" },
+      "worksFor": { "@type": "Organization", "name": "Precision" },
+      "alumniOf": { "@type": "CollegeOrUniversity", "name": "National University of Computer and Emerging Sciences", "url": "https://www.nu.edu.pk/" },
+      "knowsAbout": ["Python", "Django", "AWS Lambda", "PostgreSQL", "Redis", "LangChain", "Large language models", "Backend engineering"],
+      "sameAs": ["https://www.linkedin.com/in/bilaltahir2178/", "https://github.com/bilaltahir21"]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://peelku.com/#site",
+      "name": "peelku",
+      "alternateName": "Muhammad Bilal Tahir",
+      "url": "https://peelku.com/",
+      "inLanguage": "en",
+      "publisher": { "@id": "https://peelku.com/#bilal" }
+    }{% if page.url == "/" or page.url == "/resume/" %},
+    {
+      "@type": "ProfilePage",
+      "url": {{ page.url | absolute_url | jsonify }},
+      "name": {{ page.seo_title | default: page.title | jsonify }},
+      "isPartOf": { "@id": "https://peelku.com/#site" },
+      "mainEntity": { "@id": "https://peelku.com/#bilal" }
+    }{% elsif page.layout == "post" %},
+    {
+      "@type": "BlogPosting",
+      "headline": {{ page.title | jsonify }},
+      "description": {{ about | jsonify }},
+      "url": {{ page.url | absolute_url | jsonify }},
+      "mainEntityOfPage": {{ page.url | absolute_url | jsonify }},
+      "image": {{ page.image | default: "/og.jpg" | absolute_url | jsonify }},
+      "datePublished": {{ page.date | date_to_xmlschema | jsonify }},
+      "dateModified": {{ page.updated | default: page.date | date_to_xmlschema | jsonify }},
+      "author": { "@id": "https://peelku.com/#bilal" },
+      "isPartOf": { "@id": "https://peelku.com/#site" }
+    }{% endif %}
+  ]
+}
+</script>
