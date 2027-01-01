@@ -54,17 +54,18 @@ nav a:hover, nav a[aria-current] { text-decoration: underline; text-decoration-t
 .bar .social { display: grid; place-items: center; padding: .6rem .7rem; }
 .bar a:not(.main):hover { background: color-mix(in srgb, var(--pith) 16%, transparent); }
 @media (max-width: 480px) { .bar a { padding-inline: .85rem; } .bar .social { padding-inline: .5rem; } }
-@media (max-width: 379px) { .hint .more-room { display: none; } .bar { gap: 0; } .bar a { padding-inline: .65rem; font-size: .9375rem; } .bar .social { padding-inline: .3rem; } }
+@media (max-width: 379px) { .bar { gap: 0; } .bar a { padding-inline: .65rem; font-size: .9375rem; } .bar .social { padding-inline: .3rem; } }
 .bar a.main { background: var(--flesh-1); color: var(--bark); }
 @media (max-width: 700px) { .bar { margin-top: auto; } }
 
-/* goes away once someone has played */
-.hint { position: absolute; inset: auto 1rem .7rem; margin: 0; color: var(--pith); font-weight: 600; font-size: 1rem; text-align: center; text-shadow: 0 0 .5em var(--field-2), 0 0 .25em var(--field-2); pointer-events: none; transition: opacity .6s; }
-.played .hint { opacity: 0; }
+.hint { position: absolute; z-index: 1; inset: auto 1rem .7rem; margin: 0; color: var(--pith); font-weight: 600; font-size: 1rem; text-align: center; text-shadow: 0 0 .5em var(--field-2), 0 0 .25em var(--field-2); pointer-events: none; }
 .hint kbd { padding: .05em .45em; border-radius: .35rem; background: var(--pith); color: var(--bark); font: inherit; text-shadow: none; }
-.hint .tap { display: none; margin-left: .35em; padding: 0; border: 0; background: none; color: var(--flesh-2); font: inherit; text-shadow: inherit; text-decoration: underline; text-underline-offset: .2em; pointer-events: auto; cursor: pointer; }
-@media (pointer: coarse), (max-width: 700px) { .keys { display: none; } .hint .tap { display: inline; } .hint { font-size: .9375rem; } .played .hint { opacity: 1; } }
+.hint .tap { display: none; }
+.hint button { padding: 0; border: 0; background: none; color: var(--flesh-2); font: inherit; text-shadow: inherit; text-decoration: underline; text-underline-offset: .2em; pointer-events: auto; cursor: pointer; }
+@media (pointer: coarse), (max-width: 700px) { .keys { display: none; } .hint .tap { display: inline; } .hint { font-size: .9375rem; } }
 @media (max-width: 700px) { .hello { padding-bottom: 3.5rem; } }
+
+@media (max-width: 379px) { .hint { font-size: .8125rem; } }
 
 /* phone held sideways */
 @media (orientation: landscape) and (max-height: 480px) {

@@ -11,6 +11,8 @@ let trees = [], oranges = [], sprite, shade, floor, full, held = null, shaken = 
 const big = { x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, b: 0, bv: 0, s: 0, sv: 0, hold: null }; let juice = [], sunStill = true, sunMoved = false;
 // what the grass feels: the pointer, and ripples from clicks and heavy landings
 let touchX = -1e4, touchY = 0, brush = 0, ripples = [], press = new Float32Array(1), grassAt = 0, grassBusy = false;
+// juice on the ground: how deep it is in each 6 px column, and how fast it flows to the next one
+const COL = 6; let deep = new Float32Array(2), flow = new Float32Array(2), wet = false, raining = false, due = 0;
 let wide, sun, land = 0, rising = 0, risen = false;
 const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const css = (c, j = 0) => { const d = (rnd() - .5) * j; return `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, v + d)))).join()})`; };
@@ -120,11 +122,12 @@ function compose() {
   for (let i = 0; i < 170; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * 27; dab(Math.cos(a) * d, Math.sin(a) * d, a + 1.57, 15, 7, mix(C.fruit, C.flesh[1], rnd() * .55), 14); }
   dab(0, -23, 1.5, 5, 6, C.trunk, 0); dab(7, -25, .35, 12, 6, C.leaf[1], 0);
   sprite = picture(queue.splice(mark2), -34, -34, 68, 68);
+  breed(C, phone, hy);
   // grass that moves
   const n = Math.min(2000, W * 1.25 | 0);
   for (let i = 0; i < n; i++) {
     const t = Math.pow((i + rnd()) / n, .8), c = mix(C.field[0], C.field[1], .25 + t * .7 + (rnd() - .5) * .35);
-    blades.push({ x: rnd() * W, y: hy + (H - hy) * (.14 + t * .98), d: 0, v: 0, gone: 0, h: 14 + t * 62 * (.6 + rnd() * .6), w: 1.5 + t * 3.5, c: css(c, 26), lean: (rnd() - .5) * .5, p: rnd() * 2,
+    blades.push({ x: rnd() * W, y: hy + (H - hy) * (.14 + t * .98), d: 0, v: 0, e: 1, gone: 0, h: 14 + t * 62 * (.6 + rnd() * .6), w: 1.5 + t * 3.5, c: css(c, 26), lean: (rnd() - .5) * .5, p: rnd() * 2,
                   f: rnd() < .09 ? css(C.bloom[rnd() * 3 | 0], 14) : null });
   }
 }
@@ -144,6 +147,115 @@ function picture(strokes, x, y, w, h) {
   strokes.forEach(s => line(g, s));
   return { c, x, y, w, h };
 }
+
+// --- animals in the field and birds in the sky ---
+// Each kind is measured in its own pixels from the feet up, facing right: body centre and size, leg length, where the neck starts and how long it is.
+const KINDS = {
+  sheep: { rx: 25, ry: 16, leg: 17, neck: [19, -35, 30], thick: 9, size: 1, voice: 'bleat' },
+  goat: { rx: 22, ry: 12, leg: 21, neck: [18, -36, 32], thick: 8, size: 1, voice: 'bleat' },
+  cow: { rx: 35, ry: 18, leg: 23, neck: [30, -46, 42], thick: 14, size: 1.12, voice: 'moo' },
+};
+let herd = [], flock = [], looks = {}, chirpAt = 0;
+
+function breed(C, phone, hy) {
+  const night = root.dataset.scene === 'dusk' ? .24 : 0, tint = c => mix(c, C.sky[0], night), dark = tint(rgb(S.bark)), wool = tint(C.pith), tan = tint(mix(mix(C.trunk, C.rind, .3), C.pith, .3)), nose = tint(C.sky[3]);
+  const blob = (x, y, rx, ry, n, len, w, col) => { for (let i = 0; i < n; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()), u = Math.cos(a) * d, v = Math.sin(a) * d; dab(x + u * rx, y + v * ry, a + 1.57, len, w, mix(col(u, v), dark, Math.max(0, v) * .28), 14); } };
+  const art = (x, y, w, h, paintIt) => { const mark = queue.length; paintIt(); return picture(queue.splice(mark), x, y, w, h); };
+  for (const [name, k] of Object.entries(KINDS)) {
+    const up = -k.leg - k.ry, coat = name === 'sheep' ? wool : name === 'goat' ? tan : wool, face = name === 'cow' ? wool : name === 'sheep' ? dark : tan;
+    const patches = [[-.55, -.2, .38], [.15, -.45, .34], [.62, .25, .3]];
+    looks[name] = {
+      coat: css(mix(coat, dark, .12)), leg: css(name === 'sheep' ? dark : mix(coat, dark, .25)), far: css(mix(name === 'sheep' ? dark : coat, dark, .55)),
+      body: art(-50, -75, 100, 75, () => {
+        dab(-k.rx + 1, up - 4, name === 'cow' ? 1.9 : 2.6, name === 'cow' ? 26 : 9, name === 'cow' ? 3 : 7, mix(coat, dark, .2), 0);
+        blob(0, up, k.rx, k.ry, 190, name === 'sheep' ? 7 : 13, name === 'sheep' ? 7 : 6, (u, v) => name === 'cow' && patches.some(([a, b, r]) => Math.hypot(u - a, (v - b) * .7) < r) ? dark : coat);
+      }),
+      head: art(-20, -22, 44, 40, () => {
+        if (name !== 'sheep') { dab(-3, -10, -2.1, 11, 3, mix(wool, dark, .25), 0); dab(2, -10, -1.7, 11, 3, mix(wool, dark, .1), 0); }
+        dab(-6, -4, 2.7, 10, 5, mix(face, dark, .3), 0);
+        blob(3, 0, name === 'cow' ? 12 : 9, name === 'cow' ? 7.5 : 5.5, 60, 7, 5, () => face);
+        blob(name === 'cow' ? 14 : 11, 2, 4, 4, 16, 4, 4, () => name === 'sheep' ? mix(dark, wool, .2) : nose);
+        if (name === 'goat') dab(8, 9, 1.4, 8, 3, mix(wool, dark, .2), 0);
+        if (name === 'sheep') blob(-5, -5, 5, 4, 14, 5, 5, () => wool);
+        dab(4, -2, 0, .5, 2.6, name === 'sheep' ? wool : rgb(S.bark), 0);
+      }),
+    };
+  }
+  if (herd.length) return;
+  const unit = clamp(Math.min(W * 1.5, H) / 640, .78, 1.6), names = phone ? ['sheep', 'goat'] : ['sheep', 'cow', 'goat', 'sheep'], top = hy + (H - hy) * .46, low = floor - 14;
+  herd = names.map((name, i) => { const d = (i * .618 + .3) % 1; return { name, x: W * (i + .3 + rnd() * .4) / names.length, y: top + (low - top) * d, s: unit * KINDS[name].size * (.82 + d * .26), dir: rnd() < .5 ? -1 : 1, mood: 'graze', t: 1 + rnd() * 5, goal: 0, walk: 0, neck: 1, hop: 0, hv: 0, bite: 0, up: 0 }; }).sort((a, b) => a.y - b.y);
+  flock = Array.from({ length: phone ? 5 : 9 }, (_, i) => ({ x: W * (.45 + rnd() * .3), y: H * (.15 + rnd() * .15), vx: 50 + rnd() * 20, vy: 0, p: rnd() * TAU, size: (phone ? 7 : 11) * (.8 + rnd() * .5), glide: 0 }));
+}
+
+// The neck swings from looking ahead to touching the grass.
+function headOf(a) { const [nx, ny, len] = KINDS[a.name].neck, turn = -.6 + a.neck * 1.78, l = len * (.66 + a.neck * .34); return { turn, x: nx + Math.cos(turn) * l, y: ny + Math.sin(turn) * l }; }
+
+function startle(a, from, hard = 1) {
+  if (a.mood !== 'run') play(KINDS[a.name].voice, .6);
+  a.dir = a.x < from ? -1 : 1; if (a.x < 90) a.dir = 1; if (a.x > W - 90) a.dir = -1;
+  a.mood = 'run'; a.t = .9 + Math.random() * .8; a.goal = clamp(a.x + a.dir * (160 + Math.random() * 160), 40, W - 40); if (!a.hop) a.hv = -150 * hard;
+}
+
+function live(dt, time) {
+  for (const a of herd) {
+    const k = KINDS[a.name], top = wet ? surface(a.x) : H, swims = top < a.y - k.leg * a.s * .8;
+    a.up += ((swims ? top - a.y + k.leg * a.s * 1.05 : 0) - a.up) * Math.min(1, dt * 7);
+    a.t -= dt; a.hv += 700 * dt; a.hop = Math.min(0, a.hop + a.hv * dt); if (!a.hop) a.hv = 0;
+    if (a.t < 0) {
+      const next = a.mood === 'graze' ? Math.random() < .55 ? 'walk' : 'look' : 'graze';
+      a.mood = next; a.t = next === 'graze' ? 4 + Math.random() * 7 : next === 'look' ? 1.5 + Math.random() * 2 : 9;
+      if (next === 'walk') { a.goal = clamp(a.x + (Math.random() - .5) * 320, 50, W - 50); a.dir = a.goal < a.x ? -1 : 1; }
+    }
+    const fast = a.mood === 'run' ? 170 : a.mood === 'walk' ? 20 : 0;
+    if (fast) { a.x += a.dir * fast * a.s * (swims ? .5 : 1) * dt; a.walk += fast * dt * .17; if ((a.goal - a.x) * a.dir <= 0) a.t = 0; } else a.walk *= Math.exp(-5 * dt);
+    a.neck += ((a.mood === 'graze' && !swims ? 1 : a.mood === 'walk' ? .35 : 0) - a.neck) * Math.min(1, dt * 3.2);
+    if (a.mood === 'graze' && !swims && a.neck > .9 && (a.bite -= dt) < 0) {
+      // a mouthful: the blades under the nose get shorter
+      a.bite = .4 + Math.random() * .35; const mouth = a.x + a.dir * (headOf(a).x + 5) * a.s; let some = false;
+      for (const b of blades) if (Math.abs(b.x - mouth) < 13 * a.s && Math.abs(b.y - a.y) < 16 && b.e > .32) { b.e = Math.max(.3, b.e - .3); b.v += (Math.random() - .5) * 9; some = some || b; }
+      if (some) { for (let i = 0; i < 2; i++) juice.push({ x: mouth, y: a.y - 6, vx: (Math.random() - .5) * 60, vy: -40 - Math.random() * 50, r: 1.2, c: some.c, g: 300, drag: 1, end: a.y }); play('munch', .3); }
+    }
+  }
+  for (const b of blades) if (b.e < 1) b.e = Math.min(1, b.e + dt * .014);
+
+  // birds keep loosely together and follow a point that drifts round the sky
+  const gx = W * (.52 + .62 * Math.sin(time / 9000)), gy = H * (.2 + .11 * Math.sin(time / 5300 + 1));
+  for (const b of flock) {
+    let ax = (gx - b.x) * .32, ay = (gy - b.y) * .5;
+    for (const o of flock) if (o !== b) { const dx = b.x - o.x, dy = b.y - o.y, d = dx * dx + dy * dy; if (d < 1500) { ax += dx * 2600 / (d + 60); ay += dy * 2600 / (d + 60); } ax += (o.vx - b.vx) * .04; ay += (o.vy - b.vy) * .04; }
+    const flee = (x, y, r, f) => { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy); if (d < r && d) { ax += dx / d * f * (1 - d / r); ay += dy / d * f * (1 - d / r); return true; } };
+    if (flee(touchX, touchY, 110, 1500) && time > chirpAt) { chirpAt = time + 900; play('chirp', .7); }
+    if (held) flee(held.x, held.y, 130, 1500); for (const o of oranges) if (o.tree < 0 && o.lane === 2 && o.y < H * .55) flee(o.x, o.y, 110, 2200);
+    b.vx += ax * dt; b.vy += ay * dt; const v = Math.hypot(b.vx, b.vy), fit = clamp(v, 48, 260) / (v || 1), ease = v > 120 ? Math.exp(-1.2 * dt) : 1; b.vx *= fit * ease; b.vy *= fit * ease;
+    b.x += b.vx * dt; b.y = clamp(b.y + b.vy * dt, 14, H * .56);
+    b.glide += ((b.vy > 6 && v < 130 ? 1 : 0) - b.glide) * dt * 3; b.p += (9 + v * .035) * (1 - b.glide * .85) * dt;
+  }
+  if (time > chirpAt + 9000) { chirpAt = time + Math.random() * 9000; play('chirp', .25); }
+}
+
+function drawAnimal(a, time) {
+  const k = KINDS[a.name], look = looks[a.name], h = headOf(a), on = Math.min(1, Math.abs(a.walk)), chew = a.mood === 'look' || a.neck > .9 ? Math.sin(time / 110) * .05 : 0;
+  G.save(); G.translate(a.x, a.y + a.hop + a.up); G.scale(a.dir * a.s, a.s); G.lineCap = 'round';
+  const moves = a.mood === 'walk' || a.mood === 'run', swing = i => moves ? Math.sin(a.walk * (a.mood === 'run' ? 1 : 2.2) + i) * (a.mood === 'run' ? 9 : 5) * on : 0;
+  const leg = (x, i, c) => { G.strokeStyle = c; G.lineWidth = a.name === 'cow' ? 6 : 4.5; G.beginPath(); G.moveTo(x, -k.leg - 4); G.lineTo(x + swing(i), -2); G.stroke(); };
+  leg(-k.rx * .55, 0, look.far); leg(k.rx * .62, Math.PI, look.far);
+  const neck = () => { G.strokeStyle = look.coat; G.lineWidth = k.thick; G.beginPath(); G.moveTo(k.neck[0] - 5, k.neck[1] + 4); G.lineTo(h.x - 2, h.y); G.stroke(); };
+  neck(); const art = p => G.drawImage(p.c, p.x, p.y, p.w, p.h); art(look.body);
+  leg(-k.rx * .78, Math.PI, look.leg); leg(k.rx * .42, 0, look.leg);
+  G.translate(h.x, h.y); G.rotate(.18 + a.neck * .95 + chew); art(look.head); G.restore();
+}
+
+function drawBirds() {
+  G.strokeStyle = S.bird; G.lineCap = 'round'; G.lineJoin = 'round';
+  for (const b of flock) {
+    const w = b.size, f = Math.sin(b.p) * (1 - b.glide) + b.glide * .25, tip = -f * w * .9, tilt = clamp(b.vy / 200, -.4, .4) * Math.sign(b.vx);
+    G.save(); G.translate(b.x, b.y); G.rotate(tilt); G.lineWidth = w * .26;
+    G.beginPath(); G.moveTo(-w * 1.25, tip); G.quadraticCurveTo(-w * .55, tip * .5 - w * .42, 0, 0); G.quadraticCurveTo(w * .55, tip * .5 - w * .42, w * 1.25, tip); G.stroke();
+    G.lineWidth = w * .36; G.beginPath(); G.moveTo(-w * .22, w * .06); G.lineTo(w * .22, w * .02); G.stroke(); G.restore();
+  }
+}
+
+const animalAt = ([x, y]) => herd.findLast(a => { const k = KINDS[a.name]; return Math.hypot((x - a.x) / (k.rx * a.s * 1.25), (y - a.y - a.up + (k.leg + k.ry) * a.s) / ((k.ry + 12) * a.s)) < 1; });
 
 // The big orange. rise: 0 is under the ground, 1 is in the sky. peel: 0 is fully wrapped, 1 is the finished curl.
 function drawSun(rise, peel) {
@@ -209,10 +321,12 @@ function wind(time) {
   // back to front: the grass behind a row of trees is drawn before the trees
   let next = 0;
   const blade = b => {
-    const tip = (b.lean + Math.sin(time / 1100 + b.x / 170 + b.p) * (still.matches ? 0 : .2) + b.d) * b.h, tx = b.x + tip, ty = b.y - b.h * (1 - .3 * Math.min(1, b.d * b.d));
-    G.strokeStyle = b.c; G.lineWidth = b.w; G.beginPath(); G.moveTo(b.x, b.y); G.quadraticCurveTo(b.x, b.y - b.h * .55, tx, ty); G.stroke();
-    if (b.f && b.gone <= time) { G.strokeStyle = b.f; G.lineWidth = b.w * 1.6; G.beginPath(); G.moveTo(tx, ty); G.lineTo(tx + tip * .1, ty - b.h * .16); G.stroke(); }
+    const h = b.h * b.e;
+    const tip = (b.lean + Math.sin(time / 1100 + b.x / 170 + b.p) * (still.matches ? 0 : .2) + b.d) * h, tx = b.x + tip, ty = b.y - h * (1 - .3 * Math.min(1, b.d * b.d));
+    G.strokeStyle = b.c; G.lineWidth = b.w; G.beginPath(); G.moveTo(b.x, b.y); G.quadraticCurveTo(b.x, b.y - h * .55, tx, ty); G.stroke();
+    if (b.f && b.gone <= time && b.e > .7) { G.strokeStyle = b.f; G.lineWidth = b.w * 1.6; G.beginPath(); G.moveTo(tx, ty); G.lineTo(tx + tip * .1, ty - h * .16); G.stroke(); }
   };
+  G.globalAlpha = fade; drawBirds(); let grazer = 0;
   for (let lane = 0; lane < 3; lane++) {
     const line = Math.max(...trees.filter(t => t.lane === lane).map(t => t.base)) - 2;
     G.globalAlpha = 1; while (next < blades.length && blades[next].y < line) blade(blades[next++]);
@@ -238,9 +352,13 @@ function wind(time) {
     }
     free.forEach(o => drawOrange(o)); G.globalAlpha = 1;
   };
-  while (next < blades.length) { if (!fruit && blades[next].y > floor + 8) loose(); blade(blades[next++]); }
+  while (next < blades.length) { while (grazer < herd.length && herd[grazer].y < blades[next].y) { G.globalAlpha = fade; drawAnimal(herd[grazer++], time); G.globalAlpha = 1; } if (!fruit && blades[next].y > floor + 8) loose(); blade(blades[next++]); }
   if (!fruit) loose();
-  for (const d of juice) { G.fillStyle = d.c; G.beginPath(); G.arc(d.x, d.y, d.r, 0, TAU); G.fill(); }
+  drawPool();
+  for (const d of juice) {
+    if (d.streak) { G.strokeStyle = d.c; G.lineWidth = d.r * 1.5; G.beginPath(); G.moveTo(d.x, d.y); G.lineTo(d.x - d.vx * .022, d.y - d.vy * .022); G.stroke(); }
+    else { G.fillStyle = d.c; G.beginPath(); G.arc(d.x, d.y, d.r, 0, TAU); G.fill(); }
+  }
 }
 
 // --- physics, in pixels and seconds ---
@@ -253,10 +371,54 @@ function drop(o) {
   o.vx = t.v * (t.base - o.hy) * .6; o.vy = 0; o.w = (Math.random() - .5) * 4; o.tree = -1; play('knock', .1);
 }
 
+const column = x => clamp(x / COL | 0, 0, deep.length - 1), surface = x => H - deep[column(x)];
+const brim = () => H * .3; // never deeper than this
+
+function pour(x, amount) {
+  const i = column(x), share = amount / COL / 3; for (let k = -1; k < 2; k++) deep[clamp(i + k, 0, deep.length - 1)] += share; wet = true;
+}
+function splash(x, power) { // push the juice away from x
+  const i = column(x); for (let k = -7; k < 7; k++) { const j = i + k; if (j >= 0 && j < flow.length) flow[j] += (k < 0 ? -1 : 1) * power * (1 - Math.abs(k + .5) / 8); } wet = true;
+}
+function stepPool(dt) {
+  if (!wet) return;
+  const n = deep.length, calm = Math.exp(-.7 * dt), limit = COL / dt * .42; let sum = 0;
+  for (let i = 0; i < n - 1; i++) flow[i] = clamp((flow[i] + 900 * (deep[i] - deep[i + 1]) / COL * dt) * calm, -limit, limit);
+  for (let i = 0; i < n - 1; i++) { const from = flow[i] > 0 ? i : i + 1, q = Math.min(deep[from] * .45, deep[from] * Math.abs(flow[i]) * dt / COL) * Math.sign(flow[i]); deep[i] -= q; deep[i + 1] += q; }
+  const mean = deep.reduce((a, b) => a + b, 0) / n, soak = (raining ? .2 : .9 + mean * .035) * dt + Math.max(0, mean - brim()) * .05;
+  for (let i = 0; i < n; i++) { deep[i] = Math.max(0, deep[i] - soak); sum += deep[i]; }
+  if (sum < .5) { wet = false; deep.fill(0); flow.fill(0); }
+}
+
+function drawPool() {
+  if (!wet) return;
+  const fill = G.createLinearGradient(0, H - brim() * 1.1, 0, H); fill.addColorStop(0, S.flesh[1]); fill.addColorStop(.45, S.flesh[0]); fill.addColorStop(1, S.rind);
+  const top = () => { for (let i = 0; i < deep.length; i++) G.lineTo(i * COL + COL / 2, H - deep[i]); };
+  G.globalAlpha = .86; G.fillStyle = fill; G.beginPath(); G.moveTo(0, H); G.lineTo(0, H - deep[0]); top(); G.lineTo(W, H - deep.at(-1)); G.lineTo(W, H); G.fill();
+  G.globalAlpha = .9; G.strokeStyle = S.pith; G.lineWidth = 2; G.beginPath(); G.moveTo(0, H - deep[0]); top(); G.stroke(); G.globalAlpha = 1;
+}
+
+function rain(dt) {
+  if (!raining) return;
+  for (due += dt * clamp(W * .11, 50, 190); due >= 1; due--) juice.push({ x: Math.random() * W * 1.05, y: -20, vx: -45, vy: 620 + Math.random() * 260, r: 1.3 + Math.random() * 1.3, c: S.flesh[Math.random() * 2 | 0], streak: true, pour: 62 });
+}
+function toggleRain() {
+  raining = !raining; due = 0; wake();
+  document.querySelectorAll('[data-rain]').forEach(b => { b.textContent = raining ? 'stop the rain' : 'make it rain'; b.setAttribute('aria-pressed', raining); });
+}
+
 const sunSpot = () => [sun.x + big.x, sun.y + big.y];
 
 function stepSun(dt) {
-  for (const d of juice) { d.vy += (d.g || 1500) * dt; if (d.drag) { d.vx *= 1 - d.drag * dt; d.vy *= 1 - d.drag * dt; } d.x += d.vx * dt; d.y += d.vy * dt; } juice = juice.filter(d => d.y < (d.end || floor));
+  for (const d of juice) { d.vy += (d.g || 1500) * dt; if (d.drag) { d.vx *= 1 - d.drag * dt; d.vy *= 1 - d.drag * dt; } d.x += d.vx * dt; d.y += d.vy * dt; }
+  const bits = []; juice = juice.filter(d => {
+    if (d.g) return d.y < d.end && d.y < surface(d.x);
+    if (d.y < surface(d.x)) return true;
+    if (d.pour) { pour(d.x, d.pour); splash(d.x, d.streak ? 5 : 16); play('drip', d.streak ? .15 : .4); }
+    if (d.pour && Math.random() < .35) bits.push({ x: d.x, y: surface(d.x) - 2, vx: (Math.random() - .5) * 120, vy: -90 - Math.random() * 120, r: 1 + Math.random(), c: d.c });
+    return false;
+  }); juice.push(...bits);
+  stepPool(dt);
   if (!risen || sunStill && !big.hold) return;
   const { vx, vy, w } = big;
   if (big.hold) {
@@ -283,7 +445,7 @@ function stepSun(dt) {
 
 function squirt([x, y]) {
   const [cx, cy] = sunSpot(), away = Math.atan2(y - cy, x - cx);
-  for (let i = 0; i < 22; i++) { const a = away + (Math.random() - .5) * 2.4, v = 160 + Math.random() * 420; juice.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 180, r: 1.5 + Math.random() * 3.5, c: S.flesh[Math.random() * 2 | 0] }); }
+  for (let i = 0; i < 22; i++) { const a = away + (Math.random() - .5) * 2.4, v = 160 + Math.random() * 420; juice.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 180, r: 1.5 + Math.random() * 3.5, c: S.flesh[Math.random() * 2 | 0], pour: 95 }); }
   big.sv += 16; big.bv += 5; big.vx -= Math.cos(away) * 130; big.vy -= Math.sin(away) * 130; big.w += (Math.random() - .5) * 2; sunStill = false; play('squish');
 }
 
@@ -306,6 +468,15 @@ function step(dt) {
       o.vx = clamp((o.x - x) / dt, -TOP_SPEED, TOP_SPEED); o.vy = clamp((o.y - y) / dt, -TOP_SPEED, TOP_SPEED); o.w *= .95;
       continue;
     }
+    if (wet && o.lane === 2) {
+      const top = surface(o.x), under = clamp((o.y + o.r - top) / (o.r * 2), 0, 1);
+      if (under > 0) {
+        if (!o.swims && o.vy > 220) { splash(o.x, Math.min(160, o.vy * .12)); play('splash', o.vy / 1800); for (let i = 0; i < 6; i++) juice.push({ x: o.x, y: top - 3, vx: (Math.random() - .5) * 320, vy: -140 - Math.random() * o.vy * .25, r: 1.5 + Math.random() * 2, c: S.flesh[1] }); }
+        const slope = (surface(o.x + o.r) - surface(o.x - o.r)) / (o.r * 2), slow = Math.exp(-3.2 * under * dt);
+        o.vy -= GRAVITY * 1.55 * under * dt; o.vx = (o.vx + slope * 700 * dt) * slow; o.vy *= slow; o.w = (o.w + slope * 4 * dt) * slow;
+      }
+      o.swims = under > 0;
+    } else o.swims = false;
     o.vy += GRAVITY * Math.max(.3, o.R / full) * dt; o.vx *= 1 - .12 * dt; o.vy *= 1 - .12 * dt;
     o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.w * dt;
     const size = o.R / full, side = (o.x < o.r || o.x > W - o.r) && Math.abs(o.vx) > 120;
@@ -332,6 +503,12 @@ function step(dt) {
     if (hit < -160) play('knock', -hit / 1800 * a.R / full);
     if (hit < 0) { const k = -hit * (hit < -90 ? 1.5 : 1) / m; a.vx -= nx * k * ma; a.vy -= ny * k * ma; b.vx += nx * k * mb; b.vy += ny * k * mb; }
   }
+  // a flying orange bounces off an animal, which runs
+  if (!still.matches) for (const o of free) {
+    if (o.lane < 2 || o === held || Math.hypot(o.vx, o.vy) < 320) continue;
+    const a = animalAt([o.x, o.y]); if (!a || o.hit === a) continue;
+    o.hit = a; setTimeout(() => { o.hit = null; }, 400); o.vy = -Math.abs(o.vy) * .45 - 90; o.vx *= -.4; play('thud', .35); startle(a, o.x);
+  }
   // oranges bounce off the big one
   if (risen) for (const o of free) {
     if (o.lane < 2) continue;
@@ -344,7 +521,7 @@ function step(dt) {
   for (const o of free) { o.x = clamp(o.x, o.r, W - o.r); o.y = clamp(o.y, o.r, o.floor - o.r); }
 }
 
-const moving = () => held || shaken || !sunStill || juice.length || ripples.length || grassBusy || trees.some(t => Math.abs(t.v) + Math.abs(t.s) > .004) || oranges.some(o => o.tree < 0 && (Math.abs(o.vx) + Math.abs(o.vy) > 5 || o.y < o.floor - o.r - 1 && !o.vy));
+const moving = () => held || shaken || !sunStill || juice.length || wet || raining || ripples.length || grassBusy || trees.some(t => Math.abs(t.v) + Math.abs(t.s) > .004) || oranges.some(o => o.tree < 0 && (Math.abs(o.vx) + Math.abs(o.vy) > 5 || o.y < o.floor - o.r - 1 && !o.vy));
 
 function tick(time) {
   began ||= time;
@@ -356,6 +533,7 @@ function tick(time) {
   }
   if (scrollY < H && !document.querySelector('dialog[open]')) {
     const dt = Math.min(.05, (time - last) / 1000 || 0), n = Math.ceil(dt * 120);
+    rain(dt); if (!still.matches) live(dt, time);
     for (let i = 0; i < n; i++) step(dt / n);
     // ripe ones let go by themselves, until there are enough in the grass
     if (shown && !still.matches && time > nextDrop) {
@@ -385,7 +563,7 @@ function size() {
   if (matchMedia('(pointer: coarse)').matches) paint.parentElement.style.height = paint.parentElement.getBoundingClientRect().height + 'px';
   wide = innerWidth;
   const box = paint.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.5);
-  W = box.width; H = box.height; press = new Float32Array(Math.ceil(W / 8) + 1); ripples = []; oranges = []; juice = []; held = shaken = null; sunStill = true; Object.assign(big, { x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, b: 0, bv: 0, s: 0, sv: 0, hold: null });
+  W = box.width; H = box.height; press = new Float32Array(Math.ceil(W / 8) + 1); ripples = []; deep = new Float32Array(Math.ceil(W / COL)); flow = new Float32Array(deep.length); wet = false; herd = []; flock = []; oranges = []; juice = []; held = shaken = null; sunStill = true; Object.assign(big, { x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, b: 0, bv: 0, s: 0, sv: 0, hold: null });
   for (const c of [paint, sunny, ground, grass]) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
 }
 
@@ -393,7 +571,7 @@ function size() {
 function scene() {
   const css = getComputedStyle(root), c = n => css.getPropertyValue('--' + n).trim(), all = (n, k) => Array.from({ length: k }, (_, i) => c(`${n}-${i + 1}`));
   S = { sky: all('sky', 4), glow: c('glow'), far: c('hill-far'), near: c('hill-near'), field: all('field', 2), leaf: all('leaf', 2), trunk: c('trunk'),
-        fruit: c('fruit'), pith: c('pith'), flesh: all('flesh', 2), rind: c('rind'), bloom: all('bloom', 3) };
+        fruit: c('fruit'), pith: c('pith'), flesh: all('flesh', 2), rind: c('rind'), bark: c('bark'), bird: root.dataset.scene === 'dusk' ? c('bloom-1') : c('bark'), bloom: all('bloom', 3) };
   shade = G.createRadialGradient(9, -11, 4, 0, 0, 31);
   shade.addColorStop(0, 'rgba(255, 245, 215, .38)'); shade.addColorStop(.45, 'rgba(255, 245, 215, 0)'); shade.addColorStop(1, 'rgba(90, 25, 0, .3)');
   lettering('ink', c('ink'), c('link'), .5);
@@ -427,8 +605,10 @@ const busy = e => e.target.closest('a, button');
 
 hero.addEventListener('pointerdown', e => {
   if (e.button || busy(e) || held || shaken || big.hold) return;
-  const p = spot(e), o = orangeAt(p, e.pointerType === 'touch' ? 16 : 5), t = !o && treeAt(p), s = !o && !t && onSun(p);
-  if (!o && !t && !s) { if (p[1] > H * .74) { rustle(p, performance.now()); wake(); } return; }
+  const p = spot(e), o = orangeAt(p, e.pointerType === 'touch' ? 16 : 5), pet = !o && animalAt(p);
+  if (pet) { startle(pet, p[0], 1.2); wake(); return; }
+  const t = !o && treeAt(p), s = !o && !t && onSun(p);
+  if (!o && !t && !s) { if (wet && p[1] > surface(p[0])) { splash(p[0], 190); play('splash', .6); for (let i = 0; i < 14; i++) juice.push({ x: p[0], y: surface(p[0]) - 3, vx: (Math.random() - .5) * 420, vy: -160 - Math.random() * 330, r: 1.5 + Math.random() * 3, c: S.flesh[Math.random() * 2 | 0] }); wake(); } else if (p[1] > H * .74) { rustle(p, performance.now()); wake(); } return; }
   if (s) { const [cx, cy] = sunSpot(); big.hold = { x: p[0] - cx, y: p[1] - cy, a: big.a, px: p[0], py: p[1], at: p, t: e.timeStamp }; sunStill = false; play('pluck'); }
   else if (o) { if (o.lane < 2) { o.lane = 2; o.floor = floor; o.R = full * (.88 + Math.random() * .24); } o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; play('pluck'); } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; play('rustle', .5); }
   hero.classList.add('played');
@@ -459,7 +639,9 @@ hero.addEventListener('pointercancel', release);
 // on phones, holding an orange should not scroll the page
 hero.addEventListener('touchstart', e => { const p = spot(e.touches[0]); if (!busy(e) && (orangeAt(p, 16) || !treeAt(p) && onSun(p))) e.preventDefault(); }, { passive: false });
 
-addEventListener('pointermove', e => { const [x, y] = spot(e); if (touchX > -1e3) brush = clamp(brush + (x - touchX) * 12, -900, 900); touchX = x; touchY = y; }, { passive: true });
+addEventListener('pointermove', e => { const [x, y] = spot(e); if (touchX > -1e3) brush = clamp(brush + (x - touchX) * 12, -900, 900); if (wet && touchX > -1e3 && y > surface(x)) { const i = column(x), push = clamp((x - touchX) * 3, -60, 60); for (let k = -3; k < 4; k++) if (flow[i + k] !== undefined) flow[i + k] += push; } touchX = x; touchY = y; }, { passive: true });
+document.querySelectorAll('[data-rain]').forEach(b => b.addEventListener('click', toggleRain));
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('dialog[open]')) toggleRain(); });
 const leave = () => { touchX = -1e4; brush = 0; };
 document.addEventListener('pointerleave', leave);
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerType !== 'mouse') leave(); });
