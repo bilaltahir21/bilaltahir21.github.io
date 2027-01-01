@@ -335,6 +335,7 @@ hero.addEventListener('pointerdown', e => {
   const p = spot(e), o = orangeAt(p, e.pointerType === 'touch' ? 16 : 5), t = !o && treeAt(p);
   if (!o && !t) return;
   if (o) { if (o.lane < 2) { o.lane = 2; o.floor = floor; o.R = full * (.88 + Math.random() * .24); } o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; play('pluck'); } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; play('rustle', .5); }
+  hero.classList.add('played');
   trail = [[e.timeStamp, ...p]];
   hero.setPointerCapture(e.pointerId); hero.classList.add('holding');
   if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }

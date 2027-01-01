@@ -4,11 +4,7 @@ class: home
 ---
 <main id="main">
   <section class="hero">
-    <canvas id="paint" aria-hidden="true"></canvas>
-    <canvas id="sun" aria-hidden="true"></canvas>
-    <canvas id="ground" aria-hidden="true"></canvas>
-    <canvas id="grass" aria-hidden="true"></canvas>
-    <svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="brush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="1" seed="4"/><feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+    {% include grove.html %}
     <div class="hello">
       <h1><span>Hi, I’m</span> <span>Bilal.</span></h1>
       <p class="sub">I’m a senior software engineer in Pakistan. I write about building with AI, backend systems and startup life.</p>
