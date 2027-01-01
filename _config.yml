@@ -4,6 +4,8 @@ url: https://peelku.com
 permalink: /blog/:title/
 # Set to false to hide the site from search engines.
 launched: true
+# GoatCounter site code, such as peelku. Empty means no visitor stats.
+stats: ""
 exclude: [CLAUDE.md, README.md, Gemfile, Gemfile.lock]
 defaults:
   - scope: { path: "", type: posts }

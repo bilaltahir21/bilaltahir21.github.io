@@ -61,5 +61,6 @@
     if (e.key.toLowerCase() === 'm') toggleSound();
   });
 </script>
-</body>
+{% if site.stats != "" %}<script data-goatcounter="https://{{ site.stats }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+{% endif %}</body>
 </html>
