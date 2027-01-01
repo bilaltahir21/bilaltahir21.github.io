@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Resume
-description: Resume of Muhammad Bilal Tahir, senior software engineer in Lahore.
+description: Resume of Muhammad Bilal Tahir, senior backend engineer in Lahore.
 permalink: /resume/
 class: cv
 ---
@@ -9,7 +9,7 @@ class: cv
   <div class="cv-head">
     <div>
       <h1>Muhammad Bilal Tahir</h1>
-      <p>Senior software engineer, Lahore, Pakistan</p>
+      <p>Senior backend engineer, Lahore, Pakistan</p>
       <p class="links"><a href="https://peelku.com">peelku.com</a> <a href="https://www.linkedin.com/in/bilaltahir2178/">linkedin.com/in/bilaltahir2178</a> <a href="https://github.com/bilaltahir21">github.com/bilaltahir21</a></p>
     </div>
     <button type="button" class="print" onclick="print()">Save as PDF</button>
@@ -18,23 +18,75 @@ class: cv
   <section>
     <h2>Experience</h2>
     <div class="job">
-      <h3>Founding Senior Software Engineer, Precision (Tru Identity)</h3>
-      <p class="meta">2023 to now</p>
+      <h3>Founding Senior Engineer (Backend), Precision</h3>
+      <p class="meta">January 2025 to now</p>
       <ul>
-        <li>Joined as a founding engineer and helped build the product from the start.</li>
+        <li>Built LangChain-based AI pipelines for Tru Identity that bring together tariff databases, product catalogs, shipment history and past rulings, cutting customs broker work from days to minutes with about 90% accuracy.</li>
+        <li>Replaced a Celery task queue that couldn’t scale with a reusable swarm-based job processor, used by both of our products. It cut server load and costs by about 70%.</li>
+        <li>Replaced a fully manual product classification workflow with OpenAI embeddings and vector search.</li>
+        <li>Designed models, APIs and rule engines for documentation, screening and compliance. Multi-layer caching answers in under 370 ms (80%+ hit rate), and in under 900 ms on a cache miss.</li>
+        <li>Led and mentored 2 to 3 backend engineers in a team of 6 to 10, setting coding standards and running code reviews.</li>
+        <li>Built distributed rate limiting, a Shopify catalog sync, and 4+ payment workflows with Stripe.</li>
+      </ul>
+      <p class="tech">Python, Django, DRF, Celery, Redis, AWS Lambda, PostgreSQL, Stripe, LangChain, vector search, Docker</p>
+    </div>
+    <div class="job">
+      <h3>Founding Engineer (Backend), Precision</h3>
+      <p class="meta">July 2023 to January 2025</p>
+      <ul>
+        <li>Joined as the very first engineer and built the core backend from scratch, including a white-labeled, multi-tenant logistics platform that now runs real operations and earns revenue.</li>
+        <li>Reached more than 172,000 shipments a day on a basic dual-core server for CarrierLink, scaling smoothly to more than 1.65 million a day.</li>
+        <li>Designed asynchronous bulk shipment creation with AWS Lambda, Celery and Redis, using distributed locking and custom rate limiting.</li>
+        <li>Built role-based access control and tenant data isolation to serve multiple carrier clients.</li>
+        <li>Wrote Django and DRF extensions and shared backend modules that still speed up development.</li>
+      </ul>
+      <p class="tech">Python, Django, DRF, Celery, Redis, AWS Lambda, PostgreSQL, Linux</p>
+    </div>
+    <div class="job">
+      <h3>Software Engineer, Arbisoft (edX)</h3>
+      <p class="meta">March 2022 to July 2023</p>
+      <ul>
+        <li>Integrated major product lines (B2B Enterprise and Executive Education) after 2U acquired edX, on a platform with more than 40 million learners.</li>
+        <li>Built the Career Analytics section of the learner dashboard from scratch, on my own.</li>
+        <li>Introduced course recommendations based on learner skills.</li>
+        <li>Contributed to the open source Open edX repositories.</li>
+      </ul>
+      <p class="tech">Python, Django, DRF, JavaScript, React, Gatsby, Docker, Algolia, Elasticsearch</p>
+    </div>
+    <div class="job">
+      <h3>Backend Engineer, Arbisoft (Fatafat)</h3>
+      <p class="meta">August 2021 to March 2022</p>
+      <ul>
+        <li>Designed a state machine that halved the steps to place an order on the WhatsApp bot, the main ordering channel with 500 to 2,000 orders a day.</li>
+        <li>Brought typing mistakes in order confirmation to virtually zero with interactive buttons.</li>
+        <li>Built the customer service dashboard, order activity tracking and a finance ledger.</li>
+      </ul>
+      <p class="tech">Python, Django, DRF, OpenStreetMap, Google Data Studio, MessageBird</p>
+    </div>
+    <div class="job">
+      <h3>Project Trainee, Afiniti</h3>
+      <p class="meta">August to September 2020</p>
+      <ul>
+        <li>Tested an AI-based behavioral pairing system and reported bugs.</li>
       </ul>
     </div>
   </section>
 
   <section>
     <h2>Skills</h2>
-    <p>Python, AWS Lambda, PostgreSQL, building with large language models (LLMs)</p>
+    <dl class="skills">
+      <dt>Languages</dt><dd>Python, JavaScript, C++</dd>
+      <dt>Frameworks</dt><dd>Django, Django REST framework (DRF), FastAPI, LangChain, Flask, React</dd>
+      <dt>Data</dt><dd>PostgreSQL, Redis, Elasticsearch, Algolia, vector databases, Pandas</dd>
+      <dt>Infrastructure</dt><dd>AWS Lambda, Docker, Terraform, Linux, GitHub Actions, Jenkins, GoCD</dd>
+      <dt>Monitoring</dt><dd>Sentry, New Relic, Splunk</dd>
+    </dl>
   </section>
 
   <section>
     <h2>Education</h2>
     <div class="job">
-      <h3>BS Computer Science, National University of Computer and Emerging Sciences</h3>
+      <h3>Bachelor’s in Computer Science, FAST National University of Computer and Emerging Sciences</h3>
       <p class="meta">2017 to 2021</p>
     </div>
   </section>
