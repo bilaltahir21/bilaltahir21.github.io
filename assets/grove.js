@@ -5,9 +5,13 @@ const sunny = document.getElementById('sun'), ground = document.getElementById('
 const P = paint.getContext('2d'), U = sunny.getContext('2d'), L = ground.getContext('2d'), G = grass.getContext('2d');
 const TAU = Math.PI * 2, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
-let W, H, S, queue = [], blades = [], frame = 0, done = 0, began = 0, pointer = -1e4, seed;
+let W, H, S, queue = [], blades = [], frame = 0, done = 0, began = 0, seed;
 let trees = [], oranges = [], sprite, shade, floor, full, held = null, shaken = null, trail = [], last = 0, nextDrop = 0, shown = false;
-let sun, land = 0, rising = 0, risen = false;
+// the big orange as an object: offset from its place, turn, how far the peel has swung (b) and how squashed it is (s)
+const big = { x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, b: 0, bv: 0, s: 0, sv: 0, hold: null }; let juice = [], sunStill = true, sunMoved = false;
+// what the grass feels: the pointer, and ripples from clicks and heavy landings
+let touchX = -1e4, touchY = 0, brush = 0, ripples = [], press = new Float32Array(1), grassAt = 0, grassBusy = false;
+let wide, sun, land = 0, rising = 0, risen = false;
 const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const css = (c, j = 0) => { const d = (rnd() - .5) * j; return `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, v + d)))).join()})`; };
 const dab = (x, y, a, len, w, c, j = 18) => queue.push([x, y, Math.cos(a) * len / 2, Math.sin(a) * len / 2, w, css(c, j)]);
@@ -15,8 +19,11 @@ const dab = (x, y, a, len, w, c, j = 18) => queue.push([x, y, Math.cos(a) * len 
 function compose() {
   seed = 7; queue = []; blades = []; trees = [];
   const C = {}; for (const k in S) C[k] = Array.isArray(S[k]) ? S[k].map(rgb) : rgb(S[k]);
-  const phone = W < 700, hy = H * .72, r = phone ? Math.min(W * .24, H * .1) : Math.min(W * .14, H * .19);
-  const sx = W * (phone ? .6 : .76), sy = H * (phone ? .53 : .29);
+  const phone = W < 700, hy = H * (phone ? .69 : .72);
+  // on phones the big orange goes in the space between the text and the hills, and sets behind them if there is little room
+  const text = phone ? document.querySelector('.sub').getBoundingClientRect().bottom - paint.getBoundingClientRect().top : 0, space = hy - text;
+  const r = phone ? Math.max(W * .15, Math.min(W * .24, space / 2.95)) : Math.min(W * .14, H * .19);
+  const sx = W * (phone ? .6 : .76), sy = phone ? text + r * 1.12 + Math.max(0, space - r * 2.95) / 2 : H * .29;
   const far = x => hy - H * (phone ? .55 : 1) * (.085 + .045 * Math.sin(x / W * 5 + 1) + .018 * Math.sin(x / W * 13));
   const near = x => hy - H * (.03 + .03 * Math.sin(x / W * 4 + 3.6));
 
@@ -101,6 +108,8 @@ function compose() {
   // oranges: thirteen hanging on each tree, a few already in the grass.
   // Lanes 0 and 1 are the trees further back, whose oranges stay small and land beside them. Lane 2 is the front.
   floor = hy + (H - hy) * .8;
+  // on phones the buttons sit at the bottom, so oranges land just above them
+  const bar = phone && document.querySelector('.hello .bar'); if (bar) floor = Math.min(floor, bar.getBoundingClientRect().top - paint.getBoundingClientRect().top - 8);
   const R = Math.max(17, Math.min(25, Math.min(W, H) * .029)), big = () => R * (.88 + rnd() * .24);
   full = R;
   if (!oranges.length) {
@@ -112,10 +121,10 @@ function compose() {
   dab(0, -23, 1.5, 5, 6, C.trunk, 0); dab(7, -25, .35, 12, 6, C.leaf[1], 0);
   sprite = picture(queue.splice(mark2), -34, -34, 68, 68);
   // grass that moves
-  const n = Math.min(900, W * .62 | 0);
+  const n = Math.min(2000, W * 1.25 | 0);
   for (let i = 0; i < n; i++) {
     const t = Math.pow((i + rnd()) / n, .8), c = mix(C.field[0], C.field[1], .25 + t * .7 + (rnd() - .5) * .35);
-    blades.push({ x: rnd() * W, y: hy + (H - hy) * (.22 + t * .9), h: 14 + t * 62 * (.6 + rnd() * .6), w: 1.5 + t * 3.5, c: css(c, 26), lean: (rnd() - .5) * .5, p: rnd() * 2,
+    blades.push({ x: rnd() * W, y: hy + (H - hy) * (.14 + t * .98), d: 0, v: 0, gone: 0, h: 14 + t * 62 * (.6 + rnd() * .6), w: 1.5 + t * 3.5, c: css(c, 26), lean: (rnd() - .5) * .5, p: rnd() * 2,
                   f: rnd() < .09 ? css(C.bloom[rnd() * 3 | 0], 14) : null });
   }
 }
@@ -140,12 +149,12 @@ function picture(strokes, x, y, w, h) {
 function drawSun(rise, peel) {
   const back = (t, s) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2, up = back(rise, .9);
   U.clearRect(0, 0, W, H);
-  U.save(); U.translate(sun.x, sun.below + (sun.y - sun.below) * up); U.rotate((rise - 1) * (1 - rise) * 4); U.lineCap = 'round';
+  U.save(); U.translate(sun.x + big.x, sun.below + (sun.y - sun.below) * up + big.y); U.scale(1 + big.s * .1, 1 - big.s * .1); U.rotate((rise - 1) * (1 - rise) * 4 + big.a); U.lineCap = 'round';
   U.drawImage(sun.art.c, sun.art.x, sun.art.y, sun.art.w, sun.art.h);
   let x = 91, y = 0;
   for (const l of sun.links) {
     // it springs away from the fruit first, then the tip curls up
-    const e = back(clamp(peel * 1.7 - l.t * .7, 0, 1), 1.3), a = l.on + (l.off - l.on) * e, len = l.onLen + (l.offLen - l.onLen) * e;
+    const e = back(clamp(peel * 1.7 - l.t * .7, 0, 1), 1.3), a = l.on + (l.off - l.on) * e + big.b * l.t, len = l.onLen + (l.offLen - l.onLen) * e;
     x += Math.cos(a) * len; y += Math.sin(a) * len;
     U.save(); U.translate(x * sun.k, y * sun.k); U.rotate(a); l.dabs.forEach(d => line(U, d)); U.restore();
   }
@@ -160,12 +169,54 @@ function drawOrange(o, x = o.x, y = o.y) {
   G.restore();
 }
 
+// Every blade is a small spring, pushed by the pointer, by oranges and by ripples.
+function bend(time) {
+  const dt = clamp((time - grassAt) / 1000, .001, .034); grassAt = time; grassBusy = false;
+  press.fill(0);
+  for (const o of oranges) {
+    if (o.tree >= 0 || o.lane < 2 || floor - o.y > o.r * 3) continue;
+    const a = Math.max(0, (o.x - o.r * 2) / 8 | 0), b = Math.min(press.length - 1, (o.x + o.r * 2) / 8 | 0);
+    for (let i = a; i <= b; i++) { const d = (i * 8 + 4 - o.x) / (o.r * 2); press[i] += Math.sign(d) * (1 - Math.abs(d)) * 26 + o.vx * .05 * (1 - Math.abs(d)); }
+  }
+  ripples = ripples.filter(r => (r.t += dt) < 1.1);
+  brush *= Math.exp(-9 * dt);
+  for (const b of blades) {
+    let push = Math.abs(b.y - floor) < 46 ? press[clamp(b.x / 8 | 0, 0, press.length - 1)] : 0;
+    const dx = b.x - touchX, dy = b.y - b.h * .5 - touchY, near = dx * dx + dy * dy * 1.6;
+    if (near < 14000) { const k = Math.exp(-near / 4200); push += k * (Math.sign(dx) * 42 + brush * .055); }
+    for (const r of ripples) { const x = b.x - r.x, y = (b.y - r.y) * 2, d = Math.hypot(x, y), k = (d - r.t * 520) / 55; if (k * k < 6) push += Math.exp(-k * k) * Math.sign(x) * r.power * (1.1 - r.t); }
+    b.v += (push - b.d * 58 - b.v * 5.5) * dt; b.d = clamp(b.d + b.v * dt, -1.5, 1.5);
+    if (Math.abs(b.v) > .05) grassBusy = true;
+  }
+}
+
+// A click in the grass: a ripple, and the flowers close by lose their petals for a while.
+function rustle([x, y], time) {
+  ripples.push({ x, y, t: 0, power: 120 }); play('rustle', .7);
+  for (const b of blades) {
+    if (!b.f || b.gone > time || Math.hypot(b.x - x, b.y - b.h - y) > 75) continue;
+    b.gone = time + 7000 + Math.random() * 5000;
+    for (let i = 0; i < 5; i++) juice.push({ x: b.x, y: b.y - b.h, vx: (b.x - x) * 2 + (Math.random() - .5) * 160, vy: -90 - Math.random() * 170, r: b.w * (.45 + Math.random() * .4), c: b.f, g: 190, drag: 1.6, end: b.y });
+  }
+}
+
 function wind(time) {
+  bend(time);
   G.clearRect(0, 0, W, H); G.lineCap = 'round';
   const fade = done >= queue.length ? 1 : clamp((done / queue.length - .8) * 5, 0, 1);
   if (fade === 1) shown = true;
   G.globalAlpha = fade;
+  // back to front: the grass behind a row of trees is drawn before the trees
+  let next = 0;
+  const blade = b => {
+    const tip = (b.lean + Math.sin(time / 1100 + b.x / 170 + b.p) * (still.matches ? 0 : .2) + b.d) * b.h, tx = b.x + tip, ty = b.y - b.h * (1 - .3 * Math.min(1, b.d * b.d));
+    G.strokeStyle = b.c; G.lineWidth = b.w; G.beginPath(); G.moveTo(b.x, b.y); G.quadraticCurveTo(b.x, b.y - b.h * .55, tx, ty); G.stroke();
+    if (b.f && b.gone <= time) { G.strokeStyle = b.f; G.lineWidth = b.w * 1.6; G.beginPath(); G.moveTo(tx, ty); G.lineTo(tx + tip * .1, ty - b.h * .16); G.stroke(); }
+  };
   for (let lane = 0; lane < 3; lane++) {
+    const line = Math.max(...trees.filter(t => t.lane === lane).map(t => t.base)) - 2;
+    G.globalAlpha = 1; while (next < blades.length && blades[next].y < line) blade(blades[next++]);
+    G.globalAlpha = fade;
     trees.forEach((t, i) => {
       if (t.lane !== lane) return;
       t.lean = t.s + (still.matches ? 0 : Math.sin(time / 1500 + i * 1.7) * .008);
@@ -187,14 +238,9 @@ function wind(time) {
     }
     free.forEach(o => drawOrange(o)); G.globalAlpha = 1;
   };
-  for (const b of blades) {
-    if (!fruit && b.y > floor + 8) loose();
-    const near = (b.x - pointer) / 130, push = Math.exp(-near * near) * Math.sign(near) * .7;
-    const tip = (b.lean + Math.sin(time / 1100 + b.x / 170 + b.p) * .2 + push) * b.h, tx = b.x + tip, ty = b.y - b.h;
-    G.strokeStyle = b.c; G.lineWidth = b.w; G.beginPath(); G.moveTo(b.x, b.y); G.quadraticCurveTo(b.x, b.y - b.h * .55, tx, ty); G.stroke();
-    if (b.f) { G.strokeStyle = b.f; G.lineWidth = b.w * 1.6; G.beginPath(); G.moveTo(tx, ty); G.lineTo(tx + tip * .1, ty - b.h * .16); G.stroke(); }
-  }
+  while (next < blades.length) { if (!fruit && blades[next].y > floor + 8) loose(); blade(blades[next++]); }
   if (!fruit) loose();
+  for (const d of juice) { G.fillStyle = d.c; G.beginPath(); G.arc(d.x, d.y, d.r, 0, TAU); G.fill(); }
 }
 
 // --- physics, in pixels and seconds ---
@@ -207,7 +253,42 @@ function drop(o) {
   o.vx = t.v * (t.base - o.hy) * .6; o.vy = 0; o.w = (Math.random() - .5) * 4; o.tree = -1; play('knock', .1);
 }
 
+const sunSpot = () => [sun.x + big.x, sun.y + big.y];
+
+function stepSun(dt) {
+  for (const d of juice) { d.vy += (d.g || 1500) * dt; if (d.drag) { d.vx *= 1 - d.drag * dt; d.vy *= 1 - d.drag * dt; } d.x += d.vx * dt; d.y += d.vy * dt; } juice = juice.filter(d => d.y < (d.end || floor));
+  if (!risen || sunStill && !big.hold) return;
+  const { vx, vy, w } = big;
+  if (big.hold) {
+    // pulled by the point that was grabbed, so it turns as well as moves
+    const h = big.hold, c = Math.cos(big.a - h.a), s = Math.sin(big.a - h.a), ax = h.x * c - h.y * s, ay = h.x * s + h.y * c, [cx, cy] = sunSpot();
+    const fx = (h.px - cx - ax) * 260, fy = (h.py - cy - ay) * 260;
+    big.vx += (fx - big.vx * 24) * dt; big.vy += (fy - big.vy * 24) * dt; big.w += ((ax * fy - ay * fx) / (sun.r * sun.r) * 1.6 - big.w * 9) * dt;
+  } else {
+    big.vx += (-big.x * 42 - big.vx * 3.2) * dt; big.vy += (-big.y * 42 - big.vy * 3.2) * dt;
+    big.w += (-(big.a - Math.round(big.a / TAU) * TAU) * 11 - big.w * 1.5) * dt;
+  }
+  big.x += big.vx * dt; big.y += big.vy * dt; big.a += big.w * dt;
+  for (const [p, v, lo, hi] of [['x', 'vx', sun.r - sun.x, W - sun.r - sun.x], ['y', 'vy', sun.r - sun.y, H * .86 - sun.y]]) {
+    if (hi < lo || big[p] >= lo && big[p] <= hi) continue;
+    if (Math.abs(big[v]) > 200) { play('wall', Math.abs(big[v]) / 2500); big.sv += 5; }
+    big[p] = clamp(big[p], lo, hi); big[v] *= -.6;
+  }
+  // the loose peel lags behind every change of speed
+  big.bv += (vx - big.vx) * .006 + (big.vy - vy) * .003 + (w - big.w) * .3 - (big.b * 85 + big.bv * 3) * dt; big.b = clamp(big.b + big.bv * dt, -1.1, 1.1);
+  big.sv -= (big.s * 320 + big.sv * 11) * dt; big.s = clamp(big.s + big.sv * dt, -1.2, 1.2);
+  sunStill = !big.hold && Math.abs(big.x) + Math.abs(big.y) < .15 && Math.abs(big.vx) + Math.abs(big.vy) < 2 && Math.abs(big.w) + Math.abs(big.bv) < .02 && Math.abs(big.b) + Math.abs(big.s) < .004 && Math.abs(big.a - Math.round(big.a / TAU) * TAU) < .003;
+  if (sunStill) Object.assign(big, { x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, b: 0, bv: 0, s: 0, sv: 0 });
+}
+
+function squirt([x, y]) {
+  const [cx, cy] = sunSpot(), away = Math.atan2(y - cy, x - cx);
+  for (let i = 0; i < 22; i++) { const a = away + (Math.random() - .5) * 2.4, v = 160 + Math.random() * 420; juice.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 180, r: 1.5 + Math.random() * 3.5, c: S.flesh[Math.random() * 2 | 0] }); }
+  big.sv += 16; big.bv += 5; big.vx -= Math.cos(away) * 130; big.vy -= Math.sin(away) * 130; big.w += (Math.random() - .5) * 2; sunStill = false; play('squish');
+}
+
 function step(dt) {
+  stepSun(dt);
   for (const t of trees) {
     const pull = shaken && shaken.tree === t, goal = pull ? clamp((shaken.x - shaken.from) / (t.base - t.cy), -.4, .4) : 0;
     const was = t.v;
@@ -229,7 +310,7 @@ function step(dt) {
     o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.w * dt;
     const size = o.R / full, side = (o.x < o.r || o.x > W - o.r) && Math.abs(o.vx) > 120;
     if (side) play('wall', Math.abs(o.vx) / 2600 * size);
-    if (o.y > o.floor - o.r && o.vy > 170) play('thud', o.vy / 1900 * size);
+    if (o.y > o.floor - o.r && o.vy > 170) { play('thud', o.vy / 1900 * size); if (o.lane > 1 && o.vy > 500) ripples.push({ x: o.x, y: floor, t: 0, power: Math.min(90, o.vy * .05) }); }
     if (o.x < o.r) { o.x = o.r; o.vx = Math.abs(o.vx) * .72; o.w *= -.5; }
     if (o.x > W - o.r) { o.x = W - o.r; o.vx = -Math.abs(o.vx) * .72; o.w *= -.5; }
     if (o.y < o.r) { o.y = o.r; o.vy = Math.abs(o.vy) * .6; }
@@ -251,11 +332,19 @@ function step(dt) {
     if (hit < -160) play('knock', -hit / 1800 * a.R / full);
     if (hit < 0) { const k = -hit * (hit < -90 ? 1.5 : 1) / m; a.vx -= nx * k * ma; a.vy -= ny * k * ma; b.vx += nx * k * mb; b.vy += ny * k * mb; }
   }
+  // oranges bounce off the big one
+  if (risen) for (const o of free) {
+    if (o.lane < 2) continue;
+    const [cx, cy] = sunSpot(), dx = o.x - cx, dy = o.y - cy, gap = sun.r + o.r, d = Math.hypot(dx, dy); if (d >= gap || !d) continue;
+    const nx = dx / d, ny = dy / d, hit = (o.vx - big.vx) * nx + (o.vy - big.vy) * ny, heavy = (o.r / sun.r) ** 2 * 3;
+    if (o !== held) { o.x = cx + nx * gap; o.y = cy + ny * gap; }
+    if (hit < 0) { if (o !== held) { o.vx -= nx * hit * 1.6; o.vy -= ny * hit * 1.6; } big.vx += nx * hit * heavy; big.vy += ny * hit * heavy; big.w += (nx * o.vy - ny * o.vx) / sun.r * heavy * .5; if (hit < -160) { big.sv += 4; play('thud', -hit / 2200); } sunStill = false; }
+  }
   // a pile must not push anyone through the ground or the sides
   for (const o of free) { o.x = clamp(o.x, o.r, W - o.r); o.y = clamp(o.y, o.r, o.floor - o.r); }
 }
 
-const moving = () => held || shaken || trees.some(t => Math.abs(t.v) + Math.abs(t.s) > .004) || oranges.some(o => o.tree < 0 && (Math.abs(o.vx) + Math.abs(o.vy) > 5 || o.y < o.floor - o.r - 1 && !o.vy));
+const moving = () => held || shaken || !sunStill || juice.length || ripples.length || grassBusy || trees.some(t => Math.abs(t.v) + Math.abs(t.s) > .004) || oranges.some(o => o.tree < 0 && (Math.abs(o.vx) + Math.abs(o.vy) > 5 || o.y < o.floor - o.r - 1 && !o.vy));
 
 function tick(time) {
   began ||= time;
@@ -274,7 +363,8 @@ function tick(time) {
       if (nextDrop && hanging.length && oranges.length - hanging.length < (W < 700 ? 10 : 20)) drop(hanging[Math.random() * hanging.length | 0]);
       nextDrop = time + (nextDrop ? 1500 + Math.random() * 4500 : 500);
     }
-    wind(still.matches ? 0 : time);
+    if (risen && !sunStill) { drawSun(1, 1); sunMoved = true; } else if (sunMoved) { drawSun(1, 1); sunMoved = false; }
+    wind(time);
   }
   last = time;
   // with reduced motion, only run while the visitor is playing
@@ -290,8 +380,12 @@ function start(animate) {
 }
 
 function size() {
+  // In phone browsers the toolbar slides in and out and changes the height. Fix it, or every small drag would repaint the grove.
+  paint.parentElement.style.height = '';
+  if (matchMedia('(pointer: coarse)').matches) paint.parentElement.style.height = paint.parentElement.getBoundingClientRect().height + 'px';
+  wide = innerWidth;
   const box = paint.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.5);
-  W = box.width; H = box.height; oranges = []; held = shaken = null;
+  W = box.width; H = box.height; press = new Float32Array(Math.ceil(W / 8) + 1); ripples = []; oranges = []; juice = []; held = shaken = null; sunStill = true; Object.assign(big, { x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, b: 0, bv: 0, s: 0, sv: 0, hold: null });
   for (const c of [paint, sunny, ground, grass]) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
 }
 
@@ -328,23 +422,27 @@ function orangeAt([x, y], extra) {
   return best;
 }
 const treeAt = ([x, y]) => trees.findLast(t => Math.hypot((x - t.x) / t.q, (y - t.cy) / (t.q * .95)) < 1.05 || Math.abs(x - t.x) < t.q * .25 && y > t.cy && y < t.base);
+const onSun = ([x, y]) => { const [cx, cy] = sunSpot(); return risen && Math.hypot(x - cx, y - cy) < sun.r * 1.06; };
 const busy = e => e.target.closest('a, button');
 
 hero.addEventListener('pointerdown', e => {
-  if (e.button || busy(e) || held || shaken) return;
-  const p = spot(e), o = orangeAt(p, e.pointerType === 'touch' ? 16 : 5), t = !o && treeAt(p);
-  if (!o && !t) return;
-  if (o) { if (o.lane < 2) { o.lane = 2; o.floor = floor; o.R = full * (.88 + Math.random() * .24); } o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; play('pluck'); } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; play('rustle', .5); }
+  if (e.button || busy(e) || held || shaken || big.hold) return;
+  const p = spot(e), o = orangeAt(p, e.pointerType === 'touch' ? 16 : 5), t = !o && treeAt(p), s = !o && !t && onSun(p);
+  if (!o && !t && !s) { if (p[1] > H * .74) { rustle(p, performance.now()); wake(); } return; }
+  if (s) { const [cx, cy] = sunSpot(); big.hold = { x: p[0] - cx, y: p[1] - cy, a: big.a, px: p[0], py: p[1], at: p, t: e.timeStamp }; sunStill = false; play('pluck'); }
+  else if (o) { if (o.lane < 2) { o.lane = 2; o.floor = floor; o.R = full * (.88 + Math.random() * .24); } o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; play('pluck'); } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; play('rustle', .5); }
   hero.classList.add('played');
   trail = [[e.timeStamp, ...p]];
   hero.setPointerCapture(e.pointerId); hero.classList.add('holding');
-  if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+  wake();
 });
+function wake() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } }
 hero.addEventListener('pointermove', e => {
   const p = spot(e);
   if (held) { [held.tx, held.ty] = p; trail.push([e.timeStamp, ...p]); trail = trail.filter(s => e.timeStamp - s[0] < 90); }
   else if (shaken) shaken.x = p[0];
-  else hero.style.cursor = !busy(e) && (orangeAt(p, 5) || treeAt(p)) ? 'grab' : '';
+  else if (big.hold) [big.hold.px, big.hold.py] = p;
+  else hero.style.cursor = !busy(e) && (orangeAt(p, 5) || treeAt(p) || onSun(p)) ? 'grab' : '';
 });
 function release(e) {
   if (held) {
@@ -353,17 +451,21 @@ function release(e) {
     held.w = held.vx / held.r * .5;
     const speed = Math.hypot(held.vx, held.vy); if (speed > 500) play('throw', speed / TOP_SPEED);
   }
+  if (big.hold) { const h = big.hold; big.hold = null; if (e.type === 'pointerup' && e.timeStamp - h.t < 260 && Math.hypot(h.px - h.at[0], h.py - h.at[1]) < 8) squirt([h.px, h.py]); }
   held = shaken = null; hero.classList.remove('holding');
 }
 hero.addEventListener('pointerup', release);
 hero.addEventListener('pointercancel', release);
 // on phones, holding an orange should not scroll the page
-hero.addEventListener('touchstart', e => { if (!busy(e) && orangeAt(spot(e.touches[0]), 16)) e.preventDefault(); }, { passive: false });
+hero.addEventListener('touchstart', e => { const p = spot(e.touches[0]); if (!busy(e) && (orangeAt(p, 16) || !treeAt(p) && onSun(p))) e.preventDefault(); }, { passive: false });
 
-addEventListener('pointermove', e => { pointer = e.clientX; });
-document.addEventListener('pointerleave', () => { pointer = -1e4; });
+addEventListener('pointermove', e => { const [x, y] = spot(e); if (touchX > -1e3) brush = clamp(brush + (x - touchX) * 12, -900, 900); touchX = x; touchY = y; }, { passive: true });
+const leave = () => { touchX = -1e4; brush = 0; };
+document.addEventListener('pointerleave', leave);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerType !== 'mouse') leave(); });
 still.addEventListener('change', () => start(false));
 let later; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => {
+  if (innerWidth === wide && matchMedia('(pointer: coarse)').matches) return;
   const box = paint.getBoundingClientRect(); if (box.width === W && box.height === H) return;
   size(); start(false); }, 150); });
 size();

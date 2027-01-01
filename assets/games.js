@@ -12,7 +12,7 @@ const pick = a => a[Math.random() * a.length | 0];
 
 // Every game gets { keys, mouse, score(n, soft), lives(n), text(t), over(text) } and gives back { update(dt), draw(g), press(key) }, plus tap(x, y, second) if it is played by clicking.
 export const GAMES = {
-  snake: { name: 'Snake', how: 'Arrow keys to turn. Eat the oranges, not yourself.', w: 160, h: 160, make(api) {
+  snake: { name: 'Snake', swipe: true, pad: ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'], touch: 'Swipe or use the arrows. Eat the oranges, not yourself.', how: 'Arrow keys to turn. Eat the oranges, not yourself.', w: 160, h: 160, make(api) {
     let body = [[9, 10], [8, 10], [7, 10]], dir = [1, 0], turns = [], food, wait = 0, points = 0;
     const plant = () => { const free = []; for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (!body.some(b => b[0] === x && b[1] === y)) free.push([x, y]); food = pick(free); };
     plant();
@@ -39,7 +39,7 @@ export const GAMES = {
     };
   } },
 
-  breaker: { name: 'Brick Breaker', tap: ' ', how: 'Mouse or arrow keys to move. Space to launch.', w: 160, h: 180, make(api) {
+  breaker: { name: 'Brick Breaker', drag: true, touch: 'Slide your finger to move. Touch to launch.', tap: ' ', how: 'Mouse or arrow keys to move. Space to launch.', w: 160, h: 180, make(api) {
     let x = 80, ball, stuck = true, bricks = [], lives = 3, level = 0, points = 0;
     const ROWS = ['rind', 'flesh-1', 'flesh-2', 'leaf-2', 'sky-1'];
     const build = () => { level++; bricks = ROWS.flatMap((c, j) => Array.from({ length: 10 }, (_, i) => ({ x: i * 16, y: 18 + j * 8, c }))); };
@@ -78,7 +78,7 @@ export const GAMES = {
     };
   } },
 
-  blocks: { name: 'Falling Blocks', how: 'Left and right to move, up to turn, down to hurry, Space to drop.', w: 120, h: 160, make(api) {
+  blocks: { name: 'Falling Blocks', swipe: 'blocks', pad: ['ArrowLeft', 'ArrowUp', 'ArrowRight', ' '], touch: 'Slide to move, tap to turn, flick down to drop.', how: 'Left and right to move, up to turn, down to hurry, Space to drop.', w: 120, h: 160, make(api) {
     const SHAPES = [['....', 'xxxx', '....', '....'], ['xx', 'xx'], ['.x.', 'xxx', '...'], ['.xx', 'xx.', '...'], ['xx.', '.xx', '...'], ['x..', 'xxx', '...'], ['..x', 'xxx', '...']];
     const INKS = ['sky-1', 'flesh-2', 'bloom-3', 'leaf-2', 'rind', 'hill-far', 'flesh-1'];
     const grid = Array.from({ length: 20 }, () => Array(10).fill(null));
@@ -117,7 +117,7 @@ export const GAMES = {
     };
   } },
 
-  tennis: { name: 'Table Tennis', how: 'Mouse, or up and down. First to 7 beats the computer.', w: 200, h: 140, make(api) {
+  tennis: { name: 'Table Tennis', drag: true, touch: 'Slide your finger up and down. First to 7 beats the computer.', how: 'Mouse, or up and down. First to 7 beats the computer.', w: 200, h: 140, make(api) {
     let me = 70, it = 70, mine = 0, theirs = 0, ball, pause;
     const serve = way => { const a = (Math.random() - .5) * .8; ball = { x: 100, y: 70, vx: Math.cos(a) * 105 * way, vy: Math.sin(a) * 105 }; pause = .8; };
     serve(1); api.text('0 : 0');
@@ -145,7 +145,7 @@ export const GAMES = {
     };
   } },
 
-  invaders: { name: 'Orchard Invaders', how: 'Left and right to move, Space to throw oranges at the bugs.', w: 160, h: 170, make(api) {
+  invaders: { name: 'Orchard Invaders', drag: true, fire: true, touch: 'Slide to move. Oranges fly while you touch.', how: 'Left and right to move, Space to throw oranges at the bugs.', w: 160, h: 170, make(api) {
     let x = 80, shots = [], bites = [], bugs, way, wait, flip = 0, lives = 3, wave = 0, points = 0, cool = 0, safe = 0;
     const swarm = () => { wave++; way = 1; wait = 0; bugs = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) bugs.push({ x: 12 + i * 14, y: 14 + j * 12 + Math.min(wave - 1, 4) * 6, j }); };
     swarm(); api.lives(lives);
@@ -179,7 +179,7 @@ export const GAMES = {
     };
   } },
 
-  maze: { name: 'Maze Muncher', how: 'Arrow keys to steer. Eat every seed. Big ones let you eat the bugs.', w: 152, h: 176, make(api) {
+  maze: { name: 'Maze Muncher', swipe: true, pad: ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'], touch: 'Swipe or use the arrows. Big seeds let you eat the bugs.', how: 'Arrow keys to steer. Eat every seed. Big ones let you eat the bugs.', w: 152, h: 176, make(api) {
     const HALF = ['##########', '#........#', '#.##.###.#', '#o##.###.#', '#.........', '#.##.#.###', '#....#...#', '####.###.#', '####.#....', '####.#.##-', '.......#  ', '####.#.###', '####.#....', '####.#.###', '#........#', '#.##.###.#', '#o.#......', '##.#.#.###', '#....#...#', '#.######.#', '#.........', '##########'];
     const MAP = HALF.map(r => r + [...r.slice(0, 9)].reverse().join('')), DIRS = [[0, -1], [-1, 0], [0, 1], [1, 0]], CORNERS = [[17, 1], [1, 1], [17, 20], [1, 20]];
     const at = (x, y) => MAP[y]?.[(x + 19) % 19] ?? '#', open = (x, y, home) => { const c = at(x, y); return c !== '#' && (home || c !== '-'); };
@@ -238,7 +238,7 @@ export const GAMES = {
     };
   } },
 
-  rocks: { name: 'Space Rocks', how: 'Left and right to turn, up to fly, Space to shoot.', w: 200, h: 160, make(api) {
+  rocks: { name: 'Space Rocks', pad: ['ArrowLeft', 'ArrowRight', 'ArrowUp', ' '], touch: 'Turn with the arrows, fly with up, shoot with the dot.', how: 'Left and right to turn, up to fly, Space to shoot.', w: 200, h: 160, make(api) {
     let ship, rocks = [], shots = [], lives = 3, points = 0, wave = 0, cool = 0, safe = 0;
     const wrap = o => { o.x = (o.x + 200) % 200; o.y = (o.y + 160) % 160; }, rock = (x, y, r) => { const a = Math.random() * 6.3, s = (8 + Math.random() * 14) * (18 / r) ** .5; return { x, y, r, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 0, w: Math.random() * 2 - 1, edge: Array.from({ length: 9 }, () => .75 + Math.random() * .3) }; };
     const reset = () => { ship = { x: 100, y: 80, vx: 0, vy: 0, a: -Math.PI / 2 }; safe = 2; };
@@ -270,7 +270,7 @@ export const GAMES = {
     };
   } },
 
-  hopper: { name: 'Road Hopper', how: 'Arrow keys to hop. Dodge the carts, ride the logs, reach the hedge.', w: 156, h: 156, make(api) {
+  hopper: { name: 'Road Hopper', swipe: 'once', pad: ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'], touch: 'Tap to hop forward, swipe to go another way.', how: 'Arrow keys to hop. Dodge the carts, ride the logs, reach the hedge.', w: 156, h: 156, make(api) {
     const LANES = [[1, 'log', 16, 36, 78], [2, 'log', -22, 28, 52], [3, 'log', 28, 44, 78], [4, 'log', -15, 30, 52], [5, 'log', 20, 38, 78], [7, 'cart', -34, 20, 78], [8, 'cart', 44, 12, 52], [9, 'cart', -26, 12, 39], [10, 'cart', 30, 20, 78], [11, 'cart', -20, 12, 52]].map(([row, kind, speed, len, gap]) => ({ row, kind, speed, len, gap }));
     let x, row, high, t = 0, lives = 3, points = 0, home = 0, pace = 1;
     const reset = () => { x = 72; row = 12; high = 12; };
@@ -298,7 +298,7 @@ export const GAMES = {
     };
   } },
 
-  worms: { name: 'Worm Field', how: 'Click to dig, right-click or hold to flag. Or arrows, Space to dig and F to flag.', w: 160, h: 160, make(api) {
+  worms: { name: 'Worm Field', touch: 'Tap to dig. Hold to plant a flag.', how: 'Click to dig, right-click or hold to flag. Or arrows, Space to dig and F to flag.', w: 160, h: 160, make(api) {
     const N = 10, WORMS = 14, DIGITS = ['', '.x.xx..x..x.xxx', 'xx...x.x.x..xxx', 'xx...x.x...xxx.', 'x.xx.xxxx..x..x', 'xxxx..xx...xxx.', '.xxx..xxxx.xxxx', 'xxx..x.x..x..x.', 'xxxx.xxxxx.xxxx'];
     const cells = Array.from({ length: N * N }, () => ({ worm: false, n: 0, open: false, flag: false })); let laid = false, cx = 5, cy = 5, keyed = false, lost = false, count = 0;
     const near = i => { const x = i % N, y = i / N | 0, a = []; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if ((u || v) && x + u >= 0 && x + u < N && y + v >= 0 && y + v < N) a.push((y + v) * N + x + u); return a; };
@@ -327,7 +327,7 @@ export const GAMES = {
     };
   } },
 
-  flyer: { name: 'Flying Orange', how: 'Space, up or click to flap. Fly between the trunks.', tap: ' ', w: 160, h: 180, make(api) {
+  flyer: { name: 'Flying Orange', touch: 'Tap to flap. Fly between the trunks.', how: 'Space, up or click to flap. Fly between the trunks.', tap: ' ', w: 160, h: 180, make(api) {
     let y = 80, v = 0, gone = false, trunks = [], dist = 0, points = 0, flap = 0;
     return {
       press(key) { if (key === ' ' || key === 'ArrowUp') { gone = true; v = -118; flap = .15; sfx('tick'); } },
@@ -356,16 +356,17 @@ const ui = document.createElement('dialog');
 ui.className = 'games'; ui.setAttribute('aria-labelledby', 'games-title');
 ui.innerHTML = `
   <i class="retro" hidden></i>
-  <div class="games-head"><h2 id="games-title">Games</h2><button type="button" data-do="back" hidden>All games</button><button type="button" data-do="close">Close</button></div>
+  <div class="games-head"><h2 id="games-title">Games</h2><button type="button" data-do="pause" hidden>Pause</button><button type="button" data-do="back" hidden>Menu</button><button type="button" data-do="close">Close</button></div>
   <ul class="games-list">${Object.entries(GAMES).map(([id, g]) => `<li><button type="button" data-game="${id}"><canvas width="${g.w}" height="${g.h}" aria-hidden="true"></canvas><span>${g.name}</span><small></small></button></li>`).join('')}</ul>
   <div class="games-play" hidden>
     <p class="games-info"><span data-s="score"></span><span data-s="lives"></span><span data-s="best"></span></p>
     <div class="games-screen"><canvas tabindex="0"></canvas><div class="games-note" role="status" hidden><strong></strong><button type="button" data-do="again">Play again</button></div></div>
     <p class="games-how"></p>
-    <div class="games-pad">${[['ArrowLeft', '◀', 'Left'], ['ArrowUp', '▲', 'Up'], ['ArrowDown', '▼', 'Down'], ['ArrowRight', '▶', 'Right'], [' ', '●', 'Action']].map(([k, s, n]) => `<button type="button" data-key="${k}" aria-label="${n}">${s}</button>`).join('')}</div>
+    <div class="games-pad" hidden></div>
   </div>`;
 document.body.append(ui);
-const $ = s => ui.querySelector(s), view = $('.games-screen canvas'), note = $('.games-note'), show = (k, t) => { $(`[data-s=${k}]`).textContent = t; };
+const byTouch = matchMedia('(pointer: coarse)');
+const $ = s => ui.querySelector(s), stage = ui.querySelector('.games-play'), view = $('.games-screen canvas'), note = $('.games-note'), show = (k, t) => { $(`[data-s=${k}]`).textContent = t; };
 let id = null, game = null, api = null, state = 'menu', last = 0, loop = 0;
 
 function paintScreen(canvas, g) { const c = canvas.getContext('2d'); box(c, 'bar', 0, 0, canvas.width, canvas.height); g.draw(c); }
@@ -373,24 +374,25 @@ const quiet = { keys: new Set(), mouse: {}, score() {}, lives() {}, text() {}, o
 
 function menu() {
   cancelAnimationFrame(loop); state = 'menu'; game = null; colours();
-  $('.games-list').hidden = false; $('.games-play').hidden = true; $('[data-do=back]').hidden = true; $('#games-title').textContent = 'Games';
+  $('.games-list').hidden = false; $('.games-play').hidden = true; $('[data-do=back]').hidden = $('[data-do=pause]').hidden = true; $('#games-title').textContent = 'Games';
   ui.querySelectorAll('[data-game]').forEach(b => { const n = best(b.dataset.game, 0); b.querySelector('small').textContent = n ? `Best ${n}` : 'Not played yet'; paintScreen(b.querySelector('canvas'), GAMES[b.dataset.game].make(quiet)); });
 }
 
 function play(which) {
   cancelAnimationFrame(loop); id = which; const G = GAMES[id]; colours();
   let points = 0, left = 0;
-  api = { keys: new Set(), mouse: { x: 0, y: 0, moved: false },
+  api = { keys: new Set(), mouse: { x: G.w / 2, y: G.h / 2, moved: false },
     score(n, soft) { points = n; sfx(soft ? 'tick' : 'score'); show('score', `Score ${n}`); }, lives(n) { if (n < left) sfx('lose'); left = n; show('lives', `Lives ${n}`); }, text(t) { if (state === 'playing') sfx('score'); show('score', t); },
     over(text) { state = 'over'; sfx(text.startsWith('You') ? 'win' : 'over'); show('best', best(id, points) ? `Best ${best(id, points)}` : ''); say(text, 'Play again'); } };
-  $('.games-list').hidden = true; $('.games-play').hidden = false; $('[data-do=back]').hidden = false; $('#games-title').textContent = G.name; $('.games-how').textContent = G.how + ' P to pause.';
+  $('.games-list').hidden = true; $('.games-play').hidden = false; $('[data-do=back]').hidden = $('[data-do=pause]').hidden = false; ui.scrollTop = 0; $('#games-title').textContent = G.name; $('.games-how').textContent = byTouch.matches ? G.touch : G.how + ' P to pause.';
+  pad(G.pad);
   view.width = G.w; view.height = G.h; view.style.aspectRatio = `${G.w} / ${G.h}`; view.style.setProperty('--ratio', G.w / G.h);
   show('score', 'Score 0'); show('lives', ''); show('best', best(id, 0) ? `Best ${best(id, 0)}` : '');
   note.hidden = true; state = 'ready'; game = G.make(api); state = 'playing'; view.focus(); last = performance.now(); loop = requestAnimationFrame(frame);
 }
 
 function say(text, button) { note.querySelector('strong').textContent = text; note.querySelector('button').textContent = button; note.hidden = false; }
-function pause(on) { if (on && state === 'playing') { state = 'paused'; api.keys.clear(); say('Paused', 'Carry on'); } else if (!on && state === 'paused') { state = 'playing'; note.hidden = true; last = performance.now(); view.focus(); } }
+function pause(on) { if (on && state === 'playing') { state = 'paused'; api.keys.clear(); touch = null; say('Paused', 'Carry on'); } else if (!on && state === 'paused') { state = 'playing'; note.hidden = true; last = performance.now(); view.focus(); } }
 
 function frame(time) {
   const dt = Math.min(.05, Math.max(0, time - last) / 1000); last = time;
@@ -407,7 +409,7 @@ ui.addEventListener('cancel', e => { if (state !== 'menu') { e.preventDefault();
 ui.addEventListener('click', e => {
   const b = e.target.closest('button'); if (e.target === ui) return ui.close(); if (!b) return;
   if (b.dataset.game) play(b.dataset.game);
-  else if (b.dataset.do === 'close') ui.close(); else if (b.dataset.do === 'back') menu(); else if (b.dataset.do === 'again') again();
+  else if (b.dataset.do === 'close') ui.close(); else if (b.dataset.do === 'back') menu(); else if (b.dataset.do === 'again') again(); else if (b.dataset.do === 'pause') pause(state === 'playing');
 });
 ui.addEventListener('keydown', e => {
   if (state === 'menu' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -419,21 +421,67 @@ ui.addEventListener('keydown', e => {
   if (state === 'playing') { api.keys.add(e.key); game.press(extra ? e.key.toLowerCase() : e.key); } else if (e.key === ' ') again();
 });
 ui.addEventListener('keyup', e => api?.keys.delete(e.key));
-view.addEventListener('pointermove', e => { const r = view.getBoundingClientRect(); if (api) Object.assign(api.mouse, { x: (e.clientX - r.left) / r.width * view.width, y: (e.clientY - r.top) / r.height * view.height, moved: true }); });
-// clicks: some games take them as a key, others want to know where. Holding counts as a right-click.
-let holding = 0;
+
+// --- buttons under the screen, only on touch devices ---
+const ARROW = { ArrowUp: 0, ArrowRight: 90, ArrowDown: 180, ArrowLeft: 270 }, NAMES = { ArrowUp: 'Up', ArrowRight: 'Right', ArrowDown: 'Down', ArrowLeft: 'Left', ' ': 'Action' };
+function pad(keys = []) {
+  const box = $('.games-pad'); box.hidden = !keys.length; box.style.setProperty('--n', keys.length);
+  box.innerHTML = keys.map(k => `<button type="button" data-key="${k}" aria-label="${NAMES[k]}"><svg viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true">${k === ' ' ? '<circle r="7"/>' : `<path d="M0-8 8 6H-8z" transform="rotate(${ARROW[k]})"/>`}</svg></button>`).join('');
+  box.querySelectorAll('button').forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (state === 'playing') { api.keys.add(b.dataset.key); game.press(b.dataset.key); } });
+    for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => api?.keys.delete(b.dataset.key));
+  });
+}
+
+// --- mouse and fingers on the game itself ---
+// A mouse points at a place. A finger can start anywhere below the title and moves things by how far it slides, so it never hides the action.
 const point = e => { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * view.width, (e.clientY - r.top) / r.height * view.height]; };
-view.addEventListener('pointerdown', e => {
-  if (state !== 'playing') return;
-  if (GAMES[id].tap) game.press(GAMES[id].tap);
-  if (!game.tap) return;
-  const at = point(e), now = game; if (e.button === 2) return now.tap(...at, true);
-  clearTimeout(holding); holding = setTimeout(() => { holding = 0; if (game === now && state === 'playing') now.tap(...at, true); }, 420);
+let touch = null, holding = 0;
+const key = k => game.press(k);
+stage.addEventListener('pointerdown', e => {
+  if (state !== 'playing' || e.target.closest('button') || e.pointerType === 'mouse' && e.target !== view) return;
+  const G = GAMES[id], finger = e.pointerType !== 'mouse';
+  if (game.tap) {
+    if (e.target !== view) return;
+    const at = point(e), now = game; if (e.button === 2) return now.tap(...at, true);
+    clearTimeout(holding); holding = setTimeout(() => { holding = 0; if (game === now && state === 'playing') { now.tap(...at, true); navigator.vibrate?.(20); } }, 380);
+    touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; return;
+  }
+  if (G.tap && (!finger || !touch)) key(G.tap);
+  if (!finger || touch) return;
+  touch = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, moved: false };
+  try { stage.setPointerCapture(e.pointerId); } catch {}
+  if (G.fire) api.keys.add(' ');
 });
-view.addEventListener('pointerup', e => { if (holding) { clearTimeout(holding); holding = 0; if (game?.tap && state === 'playing') game.tap(...point(e), false); } });
-view.addEventListener('contextmenu', e => e.preventDefault());
-ui.querySelectorAll('[data-key]').forEach(b => {
-  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (state === 'playing') { api.keys.add(b.dataset.key); game.press(b.dataset.key); } });
-  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => api?.keys.delete(b.dataset.key));
+stage.addEventListener('pointermove', e => {
+  if (!api || !game) return;
+  if (e.pointerType === 'mouse') { if (e.target === view) { const [x, y] = point(e); Object.assign(api.mouse, { x, y, moved: true }); } return; }
+  if (!touch || touch.id !== e.pointerId || state !== 'playing') return;
+  const G = GAMES[id], dx = e.clientX - touch.x, dy = e.clientY - touch.y, scale = view.width / view.getBoundingClientRect().width;
+  if (game.tap) { if (Math.hypot(dx, dy) > 14) { clearTimeout(holding); holding = 0; } return; }
+  if (G.drag) { Object.assign(api.mouse, { x: clamp(api.mouse.x + dx * scale * 1.25, 0, G.w), y: clamp(api.mouse.y + dy * scale * 1.25, 0, G.h), moved: true }); touch.x = e.clientX; touch.y = e.clientY; return; }
+  if (!G.swipe) return;
+  if (G.swipe === 'blocks') {
+    const cell = Math.max(16, 8 / scale); let n = Math.trunc(dx / cell);
+    if (n) { touch.moved = true; touch.x += n * cell; for (; n; n -= Math.sign(n)) key(n > 0 ? 'ArrowRight' : 'ArrowLeft'); }
+    if (e.clientY - touch.y0 > 36) { touch.moved = true; if (e.timeStamp - touch.t > 260) api.keys.add('ArrowDown'); }
+    return;
+  }
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20 || G.swipe === 'once' && touch.moved) return;
+  touch.moved = true; touch.x = e.clientX; touch.y = e.clientY;
+  key(Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'ArrowRight' : 'ArrowLeft' : dy > 0 ? 'ArrowDown' : 'ArrowUp');
 });
+function lift(e) {
+  if (holding) { clearTimeout(holding); holding = 0; if (e.type === 'pointerup' && game?.tap && state === 'playing') game.tap(...point(e), false); }
+  if (!touch || touch.id !== e.pointerId) return;
+  const G = GAMES[id], was = touch; touch = null;
+  if (!api || e.pointerType === 'mouse') return;
+  api.keys.delete(' '); api.keys.delete('ArrowDown');
+  if (e.type !== 'pointerup' || state !== 'playing') return;
+  if (G.swipe === 'blocks' && e.clientY - was.y0 > 48 && e.timeStamp - was.t < 260 && Math.abs(e.clientX - was.x0) < e.clientY - was.y0) key(' ');
+  else if ((G.swipe === 'blocks' || G.swipe === 'once') && !was.moved && e.timeStamp - was.t < 350) key('ArrowUp');
+}
+for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, lift);
+stage.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 addEventListener('blur', () => pause(true));

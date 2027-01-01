@@ -21,6 +21,7 @@
     throw: v => hiss(500, 1700, .22, .1 + v * .3, 1.5),
     thud: v => { tone(150, 55, .14, .1 + v * .7); hiss(500, 200, .08, v * .3); },
     wall: v => { tone(230, 90, .1, .1 + v * .5); hiss(1200, 500, .05, v * .25); },
+    squish: () => { hiss(1400, 350, .16, .45, .7); tone(170, 340, .12, .3); },
     knock: v => tone(300, 170, .06, .06 + v * .35, 'triangle'),
     rustle: v => hiss(3200 + Math.random() * 1500, 2200, .2, .08 + v * .25, .8),
     morning: () => [523, 659, 784].forEach((f, i) => tone(f, f, .35, .1, 'triangle', i * .07)),
