@@ -10,7 +10,7 @@ const sfx = name => window.sound?.(name);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = a => a[Math.random() * a.length | 0];
 
-// Every game gets { keys, mouse, score(n), lives(n), over(text) } and gives back { update(dt), draw(g), press(key) }.
+// Every game gets { keys, mouse, score(n, soft), lives(n), text(t), over(text) } and gives back { update(dt), draw(g), press(key) }, plus tap(x, y, second) if it is played by clicking.
 export const GAMES = {
   snake: { name: 'Snake', how: 'Arrow keys to turn. Eat the oranges, not yourself.', w: 160, h: 160, make(api) {
     let body = [[9, 10], [8, 10], [7, 10]], dir = [1, 0], turns = [], food, wait = 0, points = 0;
@@ -39,7 +39,7 @@ export const GAMES = {
     };
   } },
 
-  breaker: { name: 'Brick Breaker', how: 'Mouse or arrow keys to move. Space to launch.', w: 160, h: 180, make(api) {
+  breaker: { name: 'Brick Breaker', tap: ' ', how: 'Mouse or arrow keys to move. Space to launch.', w: 160, h: 180, make(api) {
     let x = 80, ball, stuck = true, bricks = [], lives = 3, level = 0, points = 0;
     const ROWS = ['rind', 'flesh-1', 'flesh-2', 'leaf-2', 'sky-1'];
     const build = () => { level++; bricks = ROWS.flatMap((c, j) => Array.from({ length: 10 }, (_, i) => ({ x: i * 16, y: 18 + j * 8, c }))); };
@@ -178,6 +178,176 @@ export const GAMES = {
       state: () => ({ x, bugs, bites, lives, wave, points }),
     };
   } },
+
+  maze: { name: 'Maze Muncher', how: 'Arrow keys to steer. Eat every seed. Big ones let you eat the bugs.', w: 152, h: 176, make(api) {
+    const HALF = ['##########', '#........#', '#.##.###.#', '#o##.###.#', '#.........', '#.##.#.###', '#....#...#', '####.###.#', '####.#....', '####.#.##-', '.......#  ', '####.#.###', '####.#....', '####.#.###', '#........#', '#.##.###.#', '#o.#......', '##.#.#.###', '#....#...#', '#.######.#', '#.........', '##########'];
+    const MAP = HALF.map(r => r + [...r.slice(0, 9)].reverse().join('')), DIRS = [[0, -1], [-1, 0], [0, 1], [1, 0]], CORNERS = [[17, 1], [1, 1], [17, 20], [1, 20]];
+    const at = (x, y) => MAP[y]?.[(x + 19) % 19] ?? '#', open = (x, y, home) => { const c = at(x, y); return c !== '#' && (home || c !== '-'); };
+    const inside = b => b.y > 8 && b.y < 11 && b.x > 7 && b.x < 11;
+    let food, me, bugs, want, lives = 3, points = 0, level = 1, fear = 0, clock, chain = 0, ready;
+    const fill = () => { food = new Map(); MAP.forEach((r, y) => [...r].forEach((c, x) => { if (c === '.' || c === 'o') food.set(y * 19 + x, c); })); food.delete(16 * 19 + 9); };
+    const place = () => { me = { x: 9, y: 16, d: [0, 0], p: 0, face: [1, 0] }; want = null; fear = 0; clock = 0; ready = 1.2; bugs = [[9, 8], [9, 10], [8, 10], [10, 10]].map(([x, y], i) => ({ x, y, i, d: [0, 0], p: 0, wait: i * 2.5, scared: false })); };
+    const where = e => [e.x + e.d[0] * e.p, e.y + e.d[1] * e.p];
+    fill(); place(); api.lives(lives);
+    const steer = b => {
+      const home = inside(b), ways = DIRS.filter(d => open(b.x + d[0], b.y + d[1], home) && (home || !(b.d[0] === -d[0] && b.d[1] === -d[1] && (d[0] || d[1]))));
+      const list = ways.length ? ways : DIRS.filter(d => open(b.x + d[0], b.y + d[1], home));
+      let goal = [me.x, me.y];
+      if (home) goal = [9, 8]; else if (b.scared) return pick(list); else if (clock % 27 < 6) goal = CORNERS[b.i];
+      else if (b.i === 1) goal = [me.x + me.face[0] * 4, me.y + me.face[1] * 4]; else if (b.i === 2 && Math.random() < .3) return pick(list); else if (b.i === 3 && Math.hypot(b.x - me.x, b.y - me.y) < 6) goal = CORNERS[3];
+      return list.reduce((a, d) => Math.hypot(b.x + d[0] - goal[0], b.y + d[1] - goal[1]) < Math.hypot(b.x + a[0] - goal[0], b.y + a[1] - goal[1]) ? d : a);
+    };
+    const move = (e, speed, next) => { if (e.d[0] || e.d[1]) { e.p += speed; if (e.p < 1) return; e.x = (e.x + e.d[0] + 19) % 19; e.y += e.d[1]; e.p -= 1; } else e.p = 0; next(e); if (!e.d[0] && !e.d[1]) e.p = 0; };
+    return {
+      press(key) {
+        want = { ArrowUp: DIRS[0], ArrowLeft: DIRS[1], ArrowDown: DIRS[2], ArrowRight: DIRS[3] }[key] || want;
+        if (want && (me.d[0] || me.d[1]) && want[0] === -me.d[0] && want[1] === -me.d[1]) { me.x = (me.x + me.d[0] + 19) % 19; me.y += me.d[1]; me.d = me.face = want; me.p = 1 - me.p; }
+      },
+      update(dt) {
+        if ((ready -= dt) > 0) return;
+        clock += dt; if (fear > 0 && (fear -= dt) <= 0) bugs.forEach(b => { b.scared = false; });
+        move(me, dt * 7.5, () => {
+          if (want && open(me.x + want[0], me.y + want[1])) me.d = me.face = want; else if (!open(me.x + me.d[0], me.y + me.d[1])) me.d = [0, 0];
+          const k = me.y * 19 + me.x, got = food.get(k); if (!got) return;
+          food.delete(k); api.score(points += got === 'o' ? 50 : 10, got !== 'o');
+          if (got === 'o') { fear = Math.max(3, 7 - level * .6); chain = 0; bugs.forEach(b => { b.scared = true; }); }
+        });
+        if (!food.size) { level++; fill(); place(); return; }
+        const [mx, my] = where(me);
+        for (const b of bugs) {
+          if ((b.wait -= dt) > 0) continue;
+          move(b, dt * (b.scared ? 4 : Math.min(7.2, 5.4 + level * .4)), () => { b.d = steer(b); });
+          const [x, y] = where(b); if (Math.hypot(x - mx, y - my) > .75) continue;
+          if (b.scared) { api.score(points += 200 * 2 ** chain++); Object.assign(b, { x: 9, y: 10, d: [0, 0], p: 0, wait: 2, scared: false }); }
+          else { api.lives(--lives); if (!lives) return api.over('Game over'); place(); return; }
+        }
+      },
+      draw(g) {
+        MAP.forEach((r, y) => [...r].forEach((c, x) => {
+          if (c === '-') box(g, 'sky-4', x * 8, y * 8 + 3, 8, 2);
+          if (c !== '#') return;
+          box(g, 'leaf-2', x * 8, y * 8, 8, 8); const l = at(x - 1, y) === '#' && x, t = at(x, y - 1) === '#', rr = at(x + 1, y) === '#' && x < 18, d = at(x, y + 1) === '#' && y < 21;
+          box(g, 'bar', x * 8 + (l ? 0 : 1), y * 8 + (t ? 0 : 1), 8 - (l ? 0 : 1) - (rr ? 0 : 1), 8 - (t ? 0 : 1) - (d ? 0 : 1));
+        }));
+        food.forEach((c, k) => { const x = k % 19 * 8, y = (k / 19 | 0) * 8; c === 'o' ? box(g, 'flesh-2', x + 2, y + 2, 4, 4) : box(g, 'pith', x + 3, y + 3, 2, 2); });
+        const [x, y] = where(me), mouth = ready <= 0 && (clock * 8 | 0) % 2;
+        for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const a = i - 3.5, b = j - 3.5, f = a * me.face[0] + b * me.face[1], s = Math.abs(a * me.face[1] + b * me.face[0]); if (Math.hypot(a, b) < 4.1 && !(mouth && f > 0 && s < f)) box(g, 'flesh-1', Math.round(x * 8) + i, Math.round(y * 8) + j, 1, 1); }
+        for (const b of bugs) { const [bx, by] = where(b); art(g, BUG[(clock * 6 | 0) % 2], bx * 8, by * 8 + 1, { x: b.scared ? (fear < 1.5 && (clock * 8 | 0) % 2 ? 'pith' : 'sky-1') : ['rind', 'bloom-2', 'sky-2', 'bloom-3'][b.i] }); }
+      },
+      state: () => ({ MAP, food, me, bugs, lives, points, level, fear, ready, open }),
+    };
+  } },
+
+  rocks: { name: 'Space Rocks', how: 'Left and right to turn, up to fly, Space to shoot.', w: 200, h: 160, make(api) {
+    let ship, rocks = [], shots = [], lives = 3, points = 0, wave = 0, cool = 0, safe = 0;
+    const wrap = o => { o.x = (o.x + 200) % 200; o.y = (o.y + 160) % 160; }, rock = (x, y, r) => { const a = Math.random() * 6.3, s = (8 + Math.random() * 14) * (18 / r) ** .5; return { x, y, r, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 0, w: Math.random() * 2 - 1, edge: Array.from({ length: 9 }, () => .75 + Math.random() * .3) }; };
+    const reset = () => { ship = { x: 100, y: 80, vx: 0, vy: 0, a: -Math.PI / 2 }; safe = 2; };
+    const next = () => { wave++; for (let i = 0; i < Math.min(8, 2 + wave); i++) { const a = Math.random() * 6.3; rocks.push(rock(100 + Math.cos(a) * 85, 80 + Math.sin(a) * 70, 16)); } };
+    reset(); next(); api.lives(lives);
+    return {
+      press() {},
+      update(dt) {
+        const k = api.keys; ship.a += ((k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0)) * 4.2 * dt; ship.on = k.has('ArrowUp');
+        if (ship.on) { ship.vx += Math.cos(ship.a) * 110 * dt; ship.vy += Math.sin(ship.a) * 110 * dt; }
+        const drag = Math.exp(-.5 * dt); ship.vx *= drag; ship.vy *= drag; ship.x += ship.vx * dt; ship.y += ship.vy * dt; wrap(ship);
+        cool -= dt; safe -= dt;
+        if (k.has(' ') && cool <= 0) { cool = .22; sfx('tick'); shots.push({ x: ship.x + Math.cos(ship.a) * 6, y: ship.y + Math.sin(ship.a) * 6, vx: Math.cos(ship.a) * 170 + ship.vx, vy: Math.sin(ship.a) * 170 + ship.vy, t: .8 }); }
+        for (const s of shots) { s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; wrap(s); } for (const r of rocks) { r.x += r.vx * dt; r.y += r.vy * dt; r.a += r.w * dt; wrap(r); }
+        for (const s of shots) { const i = rocks.findIndex(r => Math.hypot(r.x - s.x, r.y - s.y) < r.r); if (i < 0 || s.t <= 0) continue; const [r] = rocks.splice(i, 1); s.t = 0; api.score(points += r.r > 12 ? 20 : r.r > 6 ? 50 : 100); if (r.r > 6) rocks.push(rock(r.x, r.y, r.r / 2 + .5), rock(r.x, r.y, r.r / 2 + .5)); }
+        shots = shots.filter(s => s.t > 0);
+        if (safe <= 0 && rocks.some(r => Math.hypot(r.x - ship.x, r.y - ship.y) < r.r + 3)) { api.lives(--lives); if (!lives) return api.over('Game over'); reset(); }
+        if (!rocks.length) { next(); safe = 1.5; }
+      },
+      draw(g) {
+        const poly = (c, pts) => { g.strokeStyle = K[c]; g.lineWidth = 1; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke(); };
+        for (let i = 0; i < 24; i++) box(g, 'leaf-2', i * 83 % 200, i * 47 % 160, 1, 1);
+        for (const r of rocks) poly('flesh-1', r.edge.map((e, i) => [r.x + Math.cos(r.a + i * .698) * r.r * e, r.y + Math.sin(r.a + i * .698) * r.r * e]));
+        for (const s of shots) box(g, 'bloom-2', s.x - 1, s.y - 1, 2, 2);
+        if (safe > 0 && (safe * 8 | 0) % 2) return;
+        const p = (a, d) => [ship.x + Math.cos(ship.a + a) * d, ship.y + Math.sin(ship.a + a) * d]; poly('pith', [p(0, 6), p(2.5, 5), p(3.14, 2), p(-2.5, 5)]); if (ship.on) poly('rind', [p(2.8, 4), p(3.14, 8), p(-2.8, 4)]);
+      },
+      state: () => ({ ship, rocks, shots, lives, points, wave, safe }),
+    };
+  } },
+
+  hopper: { name: 'Road Hopper', how: 'Arrow keys to hop. Dodge the carts, ride the logs, reach the hedge.', w: 156, h: 156, make(api) {
+    const LANES = [[1, 'log', 16, 36, 78], [2, 'log', -22, 28, 52], [3, 'log', 28, 44, 78], [4, 'log', -15, 30, 52], [5, 'log', 20, 38, 78], [7, 'cart', -34, 20, 78], [8, 'cart', 44, 12, 52], [9, 'cart', -26, 12, 39], [10, 'cart', 30, 20, 78], [11, 'cart', -20, 12, 52]].map(([row, kind, speed, len, gap]) => ({ row, kind, speed, len, gap }));
+    let x, row, high, t = 0, lives = 3, points = 0, home = 0, pace = 1;
+    const reset = () => { x = 72; row = 12; high = 12; };
+    const things = l => { const n = 156 / l.gap + 1, span = n * l.gap; return Array.from({ length: n }, (_, i) => ((i * l.gap + t * l.speed) % span + span) % span - l.len); };
+    const on = l => things(l).some(a => l.kind === 'log' ? x + 6 > a && x + 6 < a + l.len : x + 10 > a + 1 && x + 2 < a + l.len - 1);
+    const hurt = () => { api.lives(--lives); if (!lives) api.over('Game over'); else reset(); };
+    reset(); api.lives(lives);
+    return {
+      press(key) {
+        if (key === 'ArrowLeft') x = Math.max(0, x - 12); if (key === 'ArrowRight') x = Math.min(144, x + 12); if (key === 'ArrowDown') row = Math.min(12, row + 1);
+        if (key === 'ArrowUp') { row--; if (row < high) { high = row; api.score(points += 10, true); } }
+        if (row === 0) { home++; if (home % 4 === 0) pace += .2; api.score(points += 50); reset(); }
+      },
+      update(dt) {
+        t += dt * pace; const l = LANES.find(l => l.row === row); if (!l) return;
+        if (l.kind === 'log') { x += l.speed * pace * dt; if (!on(l) || x < -6 || x > 150) hurt(); } else if (on(l)) hurt();
+      },
+      draw(g) {
+        box(g, 'leaf-2', 0, 0, 156, 12); for (let i = 0; i < 13; i++) box(g, 'flesh-1', i * 12 + 4, 4, 3, 3);
+        box(g, 'sky-1', 0, 12, 156, 60); box(g, 'hill-far', 0, 72, 156, 12); box(g, 'hill-far', 0, 144, 156, 12); for (let i = 0; i < 4; i++) for (let j = 0; j < 13; j++) box(g, 'leaf-2', j * 12 + 3, 95 + i * 12, 5, 1);
+        for (const l of LANES) for (const a of things(l)) { const y = l.row * 12; if (l.kind === 'log') { box(g, 'rind', a, y + 2, l.len, 8); box(g, 'bar', a + 3, y + 5, l.len - 8, 1); } else { box(g, l.len > 12 ? 'bloom-2' : 'bloom-3', a, y + 2, l.len, 7); box(g, 'pith', l.speed > 0 ? a + l.len - 4 : a + 1, y + 3, 3, 4); box(g, 'sky-2', a + 2, y + 9, 2, 1); box(g, 'sky-2', a + l.len - 4, y + 9, 2, 1); } }
+        box(g, 'bar', x + 1, row * 12 + 1, 10, 10); art(g, ORANGE, x + 2, row * 12 + 2, { o: 'flesh-1', l: 'flesh-2', r: 'rind', g: 'leaf-2' });
+      },
+      state: () => ({ x, row, lives, points, home, LANES, things, get t() { return t; } }),
+    };
+  } },
+
+  worms: { name: 'Worm Field', how: 'Click to dig, right-click or hold to flag. Or arrows, Space to dig and F to flag.', w: 160, h: 160, make(api) {
+    const N = 10, WORMS = 14, DIGITS = ['', '.x.xx..x..x.xxx', 'xx...x.x.x..xxx', 'xx...x.x...xxx.', 'x.xx.xxxx..x..x', 'xxxx..xx...xxx.', '.xxx..xxxx.xxxx', 'xxx..x.x..x..x.', 'xxxx.xxxxx.xxxx'];
+    const cells = Array.from({ length: N * N }, () => ({ worm: false, n: 0, open: false, flag: false })); let laid = false, cx = 5, cy = 5, keyed = false, lost = false, count = 0;
+    const near = i => { const x = i % N, y = i / N | 0, a = []; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if ((u || v) && x + u >= 0 && x + u < N && y + v >= 0 && y + v < N) a.push((y + v) * N + x + u); return a; };
+    const lay = first => { laid = true; const ok = cells.map((_, i) => i).filter(i => i !== first && !near(first).includes(i)); for (let k = 0; k < WORMS; k++) cells[ok.splice(Math.random() * ok.length | 0, 1)[0]].worm = true; cells.forEach((c, i) => { c.n = near(i).filter(j => cells[j].worm).length; }); };
+    const dig = i => {
+      if (!laid) lay(i); const c = cells[i]; if (c.open || c.flag) return;
+      if (c.worm) { lost = true; c.open = true; return api.over('You found a worm'); }
+      const todo = [i]; while (todo.length) { const j = todo.pop(), d = cells[j]; if (d.open || d.flag) continue; d.open = true; count++; if (!d.n) todo.push(...near(j)); }
+      api.score(count); if (count === N * N - WORMS) api.over('You cleared the field!');
+    };
+    const flag = i => { if (!cells[i].open) { cells[i].flag = !cells[i].flag; sfx('tick'); } };
+    return {
+      extra: ['f'],
+      press(key) { const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[key]; keyed = true; if (d) { cx = clamp(cx + d[0], 0, 9); cy = clamp(cy + d[1], 0, 9); } else if (key === ' ') dig(cy * N + cx); else if (key === 'f') flag(cy * N + cx); },
+      tap(x, y, second) { keyed = false; const i = clamp(y / 16 | 0, 0, 9) * N + clamp(x / 16 | 0, 0, 9); second ? flag(i) : dig(i); },
+      update() {},
+      draw(g) {
+        cells.forEach((c, i) => {
+          const x = i % N * 16, y = (i / N | 0) * 16;
+          if (c.open && !c.worm) { box(g, 'sky-2', x, y, 15, 15); if (c.n) art(g, DIGITS[c.n].match(/.../g).flatMap(r => { const w = [...r].map(q => q + q).join(''); return [w, w]; }), x + 5, y + 3, { x: 'bar' }); }
+          else { box(g, c.open ? 'rind' : 'leaf-2', x, y, 15, 15); if (!c.open) box(g, 'hill-far', x, y, 15, 2); if (c.flag) { box(g, 'pith', x + 6, y + 4, 1, 9); box(g, 'flesh-1', x + 7, y + 4, 5, 4); } else if (c.worm && lost) art(g, ['.xx.....', 'x..x..xx', 'x...xx..'], x + 4, y + 6, { x: 'pith' }); }
+        });
+        if (keyed) { g.strokeStyle = K['flesh-2']; g.lineWidth = 2; g.strokeRect(cx * 16 + 1, cy * 16 + 1, 13, 13); }
+      },
+      state: () => ({ cells, count, near, WORMS, dig, flag }),
+    };
+  } },
+
+  flyer: { name: 'Flying Orange', how: 'Space, up or click to flap. Fly between the trunks.', tap: ' ', w: 160, h: 180, make(api) {
+    let y = 80, v = 0, gone = false, trunks = [], dist = 0, points = 0, flap = 0;
+    return {
+      press(key) { if (key === ' ' || key === 'ArrowUp') { gone = true; v = -118; flap = .15; sfx('tick'); } },
+      update(dt) {
+        flap -= dt; if (!gone) { dist += 40 * dt; y = 80 + Math.sin(dist / 12) * 3; return; }
+        const speed = Math.min(95, 58 + points * 1.2); v += 360 * dt; y += v * dt; dist += speed * dt;
+        if (!trunks.length || trunks.at(-1).x < 92) trunks.push({ x: 164, top: 24 + Math.random() * 74, gap: Math.max(44, 58 - points * .5), done: false });
+        for (const t of trunks) { t.x -= speed * dt; if (!t.done && t.x + 16 < 40) { t.done = true; api.score(++points); } }
+        trunks = trunks.filter(t => t.x > -20); if (y < 4) { y = 4; v = 0; }
+        if (y > 166 || trunks.some(t => t.x < 46 && t.x + 16 > 36 && (y - 3 < t.top || y + 3 > t.top + t.gap))) api.over('Game over');
+      },
+      draw(g) {
+        for (let i = 0; i < 5; i++) { const x = ((i * 45 - dist * .3) % 220 + 220) % 220 - 30; box(g, 'hill-far', x, 158, 26, 12); box(g, 'hill-far', x + 6, 152, 14, 6); }
+        for (const t of trunks) { box(g, 'rind', t.x + 2, 0, 12, t.top); box(g, 'leaf-2', t.x - 2, t.top - 8, 20, 8); box(g, 'rind', t.x + 2, t.top + t.gap, 12, 170 - t.top - t.gap); box(g, 'leaf-2', t.x - 2, t.top + t.gap, 20, 8); }
+        box(g, 'leaf-2', 0, 170, 160, 10); for (let i = 0; i < 21; i++) box(g, 'hill-far', ((i * 8 - dist) % 168 + 168) % 168 - 8, 170, 4, 2);
+        art(g, ORANGE, 37, y - 4, { o: 'flesh-1', l: 'flesh-2', r: 'rind', g: 'leaf-2' }); box(g, 'pith', 33, flap > 0 ? y + 1 : y - 3, 5, 3);
+      },
+      state: () => ({ y, v, trunks, points, gone }),
+    };
+  } },
 };
 
 const best = (id, n) => { try { if (n > (+localStorage['best-' + id] || 0)) localStorage['best-' + id] = n; return +localStorage['best-' + id] || 0; } catch { return 0; } };
@@ -211,7 +381,7 @@ function play(which) {
   cancelAnimationFrame(loop); id = which; const G = GAMES[id]; colours();
   let points = 0, left = 0;
   api = { keys: new Set(), mouse: { x: 0, y: 0, moved: false },
-    score(n) { points = n; sfx('score'); show('score', `Score ${n}`); }, lives(n) { if (n < left) sfx('lose'); left = n; show('lives', `Lives ${n}`); }, text(t) { if (state === 'playing') sfx('score'); show('score', t); },
+    score(n, soft) { points = n; sfx(soft ? 'tick' : 'score'); show('score', `Score ${n}`); }, lives(n) { if (n < left) sfx('lose'); left = n; show('lives', `Lives ${n}`); }, text(t) { if (state === 'playing') sfx('score'); show('score', t); },
     over(text) { state = 'over'; sfx(text.startsWith('You') ? 'win' : 'over'); show('best', best(id, points) ? `Best ${best(id, points)}` : ''); say(text, 'Play again'); } };
   $('.games-list').hidden = true; $('.games-play').hidden = false; $('[data-do=back]').hidden = false; $('#games-title').textContent = G.name; $('.games-how').textContent = G.how + ' P to pause.';
   view.width = G.w; view.height = G.h; view.style.aspectRatio = `${G.w} / ${G.h}`; view.style.setProperty('--ratio', G.w / G.h);
@@ -243,13 +413,25 @@ ui.addEventListener('keydown', e => {
   if (state === 'menu' || e.metaKey || e.ctrlKey || e.altKey) return;
   const onButton = e.target.closest('button') && !e.target.closest('.games-pad');
   if (e.key.toLowerCase() === 'p' && !e.repeat) return pause(state === 'playing');
-  if (![' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) || onButton && e.key === ' ') return;
+  const extra = game?.extra?.includes(e.key.toLowerCase());
+  if (!extra && ![' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) || onButton && e.key === ' ') return;
   e.preventDefault(); if (e.repeat) return;
-  if (state === 'playing') { api.keys.add(e.key); game.press(e.key); } else if (e.key === ' ') again();
+  if (state === 'playing') { api.keys.add(e.key); game.press(extra ? e.key.toLowerCase() : e.key); } else if (e.key === ' ') again();
 });
 ui.addEventListener('keyup', e => api?.keys.delete(e.key));
 view.addEventListener('pointermove', e => { const r = view.getBoundingClientRect(); if (api) Object.assign(api.mouse, { x: (e.clientX - r.left) / r.width * view.width, y: (e.clientY - r.top) / r.height * view.height, moved: true }); });
-view.addEventListener('pointerdown', () => { if (state === 'playing') game.press(' '.repeat(id === 'breaker' ? 1 : 0)); });
+// clicks: some games take them as a key, others want to know where. Holding counts as a right-click.
+let holding = 0;
+const point = e => { const r = view.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * view.width, (e.clientY - r.top) / r.height * view.height]; };
+view.addEventListener('pointerdown', e => {
+  if (state !== 'playing') return;
+  if (GAMES[id].tap) game.press(GAMES[id].tap);
+  if (!game.tap) return;
+  const at = point(e), now = game; if (e.button === 2) return now.tap(...at, true);
+  clearTimeout(holding); holding = setTimeout(() => { holding = 0; if (game === now && state === 'playing') now.tap(...at, true); }, 420);
+});
+view.addEventListener('pointerup', e => { if (holding) { clearTimeout(holding); holding = 0; if (game?.tap && state === 'playing') game.tap(...point(e), false); } });
+view.addEventListener('contextmenu', e => e.preventDefault());
 ui.querySelectorAll('[data-key]').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (state === 'playing') { api.keys.add(b.dataset.key); game.press(b.dataset.key); } });
   for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => api?.keys.delete(b.dataset.key));

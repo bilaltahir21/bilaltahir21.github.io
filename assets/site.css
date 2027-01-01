@@ -119,18 +119,18 @@ footer p { margin: 0; }
 footer a + a, .play { margin-left: 1rem; }
 .play { padding: 0; border: 0; background: none; color: var(--flesh-2); font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 
-.games { width: min(44rem, 100vw - 1.5rem); max-height: calc(100svh - 1.5rem); padding: 1.25rem; border: 0; border-radius: 1.25rem; background: var(--paper); color: var(--ink); }
+.games { width: min(50rem, 100vw - 1.5rem); max-height: calc(100svh - 1.5rem); padding: 1.25rem; border: 0; border-radius: 1.25rem; background: var(--paper); color: var(--ink); }
 .games::backdrop { background: color-mix(in srgb, var(--bar) 75%, transparent); }
 .games [hidden] { display: none !important; }
 .games button { border: 0; border-radius: .7rem; font: 600 1rem system-ui, sans-serif; cursor: pointer; }
 .games-head { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
 .games-head h2 { flex: 1; margin: 0; font-size: 1.75rem; }
 .games-head button { min-height: 2.75rem; padding: 0 1rem; background: var(--code); color: var(--ink); }
-.games-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.games-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
 .games-list button { display: grid; gap: .35rem; width: 100%; height: 100%; padding: .75rem; background: var(--code); color: var(--ink); text-align: left; }
 .games-list button:hover { background: var(--line); }
 .games-list small { min-height: 1.3em; color: var(--soft); font-weight: 500; font-size: .875rem; }
-.games-list canvas { width: 100%; height: 8.5rem; object-fit: contain; border-radius: .5rem; background: var(--bark); image-rendering: pixelated; }
+.games-list canvas { width: 100%; height: 6.5rem; object-fit: contain; border-radius: .5rem; background: var(--bark); image-rendering: pixelated; }
 .games-info { display: flex; gap: 1.25rem; justify-content: center; min-height: 1.65em; margin: 0 0 .5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .games-screen { position: relative; display: grid; place-items: center; }
 .games-screen canvas { width: min(100%, (100svh - 17rem) * var(--ratio, 1)); border-radius: .5rem; image-rendering: pixelated; touch-action: none; }
