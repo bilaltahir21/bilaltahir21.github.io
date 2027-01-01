@@ -6,35 +6,12 @@ class: home
   <section class="hero">
     <canvas id="paint" aria-hidden="true"></canvas>
     <canvas id="grass" aria-hidden="true"></canvas>
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="brush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="1" seed="4"/><feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
     <div class="hello">
       <h1><span>Hi, I’m</span> <span>Bilal.</span></h1>
       <p class="sub">I’m a senior software engineer in Lahore. I write about building with AI, backend systems and startup life.</p>
       <p class="bar"><a class="main" href="/resume/">See my resume</a> <a href="/blog/">Read the blog</a></p>
     </div>
   </section>
-
-  <div class="page">
-    <section>
-      <h2>Latest posts</h2>
-      {% if site.posts.size > 0 %}
-      <ul class="posts">
-        {% for post in site.posts limit: 3 %}<li><a href="{{ post.url }}">{{ post.title }}</a> <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time></li>
-        {% endfor %}
-      </ul>
-      <p class="more"><a href="/blog/">All posts</a></p>
-      {% else %}
-      <p>The first post is still ripening.</p>
-      {% endif %}
-    </section>
-
-    <section>
-      <h2>Things I’ve made</h2>
-      <ul class="work">
-        <li><a href="https://github.com/bilaltahir21/TimeTable-GeneticAlgorithm">Timetable generator</a><p>Schedules university classes with a genetic algorithm, in C++.</p></li>
-        <li><a href="https://github.com/bilaltahir21/GeoFencing">GeoFencing</a><p>An Android module that sends a notification when you arrive at or leave a place.</p></li>
-        <li><a href="https://github.com/bilaltahir21/XML-Validator">XML validator</a><p>Checks XML files using a stack written from scratch, in C++.</p></li>
-      </ul>
-    </section>
-  </div>
 </main>
 <script src="/assets/grove.js"></script>

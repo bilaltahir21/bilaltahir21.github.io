@@ -5,15 +5,16 @@ const P = paint.getContext('2d'), G = grass.getContext('2d');
 const TAU = Math.PI * 2, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
 let W, H, S, queue = [], blades = [], frame = 0, done = 0, began = 0, pointer = -1e4, seed;
+let trees = [], oranges = [], sprite, shade, floor, held = null, shaken = null, trail = [], last = 0, nextDrop = 0, shown = false;
 const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const css = (c, j = 0) => { const d = (rnd() - .5) * j; return `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, v + d)))).join()})`; };
 const dab = (x, y, a, len, w, c, j = 18) => queue.push([x, y, Math.cos(a) * len / 2, Math.sin(a) * len / 2, w, css(c, j)]);
 
 function compose() {
-  seed = 7; queue = []; blades = [];
+  seed = 7; queue = []; blades = []; trees = [];
   const C = {}; for (const k in S) C[k] = Array.isArray(S[k]) ? S[k].map(rgb) : rgb(S[k]);
   const phone = W < 700, hy = H * .72, r = phone ? Math.min(W * .24, H * .1) : Math.min(W * .14, H * .19);
-  const sx = W * (phone ? .6 : .76), sy = H * (phone ? .51 : .29);
+  const sx = W * (phone ? .6 : .76), sy = H * (phone ? .53 : .29);
   const far = x => hy - H * (phone ? .55 : 1) * (.085 + .045 * Math.sin(x / W * 5 + 1) + .018 * Math.sin(x / W * 13));
   const near = x => hy - H * (.03 + .03 * Math.sin(x / W * 4 + 3.6));
 
@@ -64,20 +65,28 @@ function compose() {
   for (const [row, count, size] of [[.015, 15, .021], [.05, 9, .036], [.115, 5, .066]])
     for (let i = 0; i < (phone ? Math.ceil(count * .55) : count); i++) {
       const n = phone ? Math.ceil(count * .55) : count, q = u * size * (phone ? 1.5 : 1) * (.85 + rnd() * .3);
-      const x = W * (i + .25 + rnd() * .5) / n, base = hy + H * row, cy = base - q * 1.25;
+      const x = W * (i + .25 + rnd() * .5) / n, base = hy + H * row, cy = base - q * 1.25, mark = queue.length;
       for (let j = 0; j < 14; j++) dab(x + (rnd() - .5) * q * .22, base - rnd() * q * .7, -Math.PI / 2, q * .4, q * .1, C.trunk, 24);
       for (let j = 0; j < 24; j++) { const a = rnd() * TAU, d = rnd() * .6; dab(x + Math.cos(a) * d * q, cy + Math.sin(a) * d * q * .8, a, q * .4, q * .4, C.leaf[0], 14); }
       for (let j = 0; j < 150; j++) {
         const a = rnd() * TAU, d = Math.sqrt(rnd()), ox = Math.cos(a) * d, oy = Math.sin(a) * d;
         dab(x + ox * q, cy + oy * q * .85, a + 1.2, q * .32, q * .15, mix(C.leaf[0], C.leaf[1], .5 - oy * .5 + ox * (x < sx ? .25 : -.25)), 22);
       }
-      for (let j = 0; j < 13; j++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * .85; dab(x + Math.cos(a) * d * q, cy + Math.sin(a) * d * q * .85, 0, .5, q * .17, C.fruit, 30); }
+      const live = row === .115, spots = Array.from({ length: 13 }, () => { const a = rnd() * TAU, d = Math.sqrt(rnd()) * .85; return [x + Math.cos(a) * d * q, cy + Math.sin(a) * d * q * .85]; });
+      if (live) trees.push({ x, cy, base, q, s: 0, v: 0, spots, art: picture(queue.splice(mark), x - q * 1.5, cy - q * 1.4, q * 3, base - cy + q * 1.7) });
+      else for (const [fx, fy] of spots) dab(fx, fy, 0, .5, q * .17, C.fruit, 30);
     }
-  // windfalls
-  for (let i = 0; i < (phone ? 4 : 8); i++) {
-    const x = W * (i + rnd()) / (phone ? 4 : 8), t = .45 + rnd() * .4, y = hy + (H - hy) * t, q = 9 + t * 15;
-    for (let j = 0; j < 40; j++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * q; dab(x + Math.cos(a) * d, y + Math.sin(a) * d, a + 1.57, q * .7, q * .3, mix(C.rind, C.flesh[1], .5 - Math.sin(a) * d / q * .5), 16); }
+  // oranges: thirteen hanging on each front tree, a few already in the grass
+  floor = hy + (H - hy) * .8;
+  const R = Math.max(17, Math.min(25, Math.min(W, H) * .029)), big = () => R * (.88 + rnd() * .24);
+  if (!oranges.length) {
+    trees.forEach((t, tree) => t.spots.forEach(([hx, hy]) => oranges.push({ tree, hx, hy, x: hx, y: hy, vx: 0, vy: 0, a: rnd() - .5, w: 0, r: t.q * .1, R: big() })));
+    for (let i = 0, n = phone ? 3 : 6; i < n; i++) { const r = big(); oranges.push({ tree: -1, x: W * (i + .2 + rnd() * .6) / n, y: floor - r, vx: 0, vy: 0, a: rnd() * TAU, w: 0, r, R: r }); }
   }
+  const mark2 = queue.length;
+  for (let i = 0; i < 170; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * 27; dab(Math.cos(a) * d, Math.sin(a) * d, a + 1.57, 15, 7, mix(C.fruit, C.flesh[1], rnd() * .55), 14); }
+  dab(0, -23, 1.5, 5, 6, C.trunk, 0); dab(7, -25, .35, 12, 6, C.leaf[1], 0);
+  sprite = picture(queue.splice(mark2), -34, -34, 68, 68);
   // grass that moves
   const n = Math.min(900, W * .62 | 0);
   for (let i = 0; i < n; i++) {
@@ -87,38 +96,140 @@ function compose() {
   }
 }
 
+function line(g, [x, y, dx, dy, w, c]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke(); }
+
 function stroke(n) {
   P.lineCap = 'round';
-  for (; done < Math.min(n, queue.length); done++) { const [x, y, dx, dy, w, c] = queue[done]; P.strokeStyle = c; P.lineWidth = w; P.beginPath(); P.moveTo(x - dx, y - dy); P.lineTo(x + dx, y + dy); P.stroke(); }
+  for (; done < Math.min(n, queue.length); done++) line(P, queue[done]);
+}
+
+// Strokes painted onto their own small canvas, for things that move.
+function picture(strokes, x, y, w, h) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), k = 2;
+  c.width = w * k; c.height = h * k; g.scale(k, k); g.translate(-x, -y); g.lineCap = 'round';
+  strokes.forEach(s => line(g, s));
+  return { c, x, y, w, h };
+}
+
+function drawOrange(o, x = o.x, y = o.y) {
+  const k = o.r / 30;
+  G.save(); G.translate(x, y); G.scale(k, k);
+  G.save(); G.rotate(o.a); G.drawImage(sprite.c, sprite.x, sprite.y, sprite.w, sprite.h); G.restore();
+  G.fillStyle = shade; G.beginPath(); G.arc(0, 0, 30, 0, TAU); G.fill();
+  G.restore();
 }
 
 function wind(time) {
   G.clearRect(0, 0, W, H); G.lineCap = 'round';
+  const fade = done >= queue.length ? 1 : clamp((done / queue.length - .8) * 5, 0, 1);
+  if (fade === 1) shown = true;
+  G.globalAlpha = fade;
+  trees.forEach((t, i) => {
+    t.lean = t.s + (still.matches ? 0 : Math.sin(time / 1500 + i * 1.7) * .008);
+    G.save(); G.transform(1, 0, -t.lean, 1, t.lean * t.base, 0); G.drawImage(t.art.c, t.art.x, t.art.y, t.art.w, t.art.h); G.restore();
+  });
+  for (const o of oranges) if (o.tree >= 0) { o.x = o.hx + trees[o.tree].lean * (trees[o.tree].base - o.hy); o.y = o.hy; drawOrange(o); }
+  G.globalAlpha = 1;
+  let fruit = false;
+  const loose = () => {
+    fruit = true; G.globalAlpha = shown ? 1 : fade;
+    const free = oranges.filter(o => o.tree < 0);
+    for (const o of free) {
+      const up = Math.max(0, 1 - (floor - o.r - o.y) / (H * .5));
+      G.fillStyle = `rgba(10, 14, 8, ${.4 * up * up})`; G.beginPath(); G.ellipse(o.x, floor, o.r * (1.5 - up * .45), o.r * .28, 0, 0, TAU); G.fill();
+    }
+    free.forEach(o => drawOrange(o)); G.globalAlpha = 1;
+  };
   for (const b of blades) {
+    if (!fruit && b.y > floor + 8) loose();
     const near = (b.x - pointer) / 130, push = Math.exp(-near * near) * Math.sign(near) * .7;
     const tip = (b.lean + Math.sin(time / 1100 + b.x / 170 + b.p) * .2 + push) * b.h, tx = b.x + tip, ty = b.y - b.h;
     G.strokeStyle = b.c; G.lineWidth = b.w; G.beginPath(); G.moveTo(b.x, b.y); G.quadraticCurveTo(b.x, b.y - b.h * .55, tx, ty); G.stroke();
     if (b.f) { G.strokeStyle = b.f; G.lineWidth = b.w * 1.6; G.beginPath(); G.moveTo(tx, ty); G.lineTo(tx + tip * .1, ty - b.h * .16); G.stroke(); }
   }
+  if (!fruit) loose();
 }
+
+// --- physics, in pixels and seconds ---
+const GRAVITY = 2200, TOP_SPEED = 3800;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+function drop(o) {
+  const t = trees[o.tree];
+  o.vx = t.v * (t.base - o.hy) * .6; o.vy = 0; o.w = (Math.random() - .5) * 4; o.tree = -1;
+}
+
+function step(dt) {
+  for (const t of trees) {
+    const pull = shaken && shaken.tree === t, goal = pull ? clamp((shaken.x - shaken.from) / (t.base - t.cy), -.4, .4) : 0;
+    t.v += ((goal - t.s) * (pull ? 700 : 210) - t.v * (pull ? 34 : 4.5)) * dt; t.s += t.v * dt;
+    const rate = (Math.abs(t.v) - 1.1) * .7;
+    if (rate > 0) for (const o of oranges) if (trees[o.tree] === t && Math.random() < rate * dt) drop(o);
+  }
+  const free = oranges.filter(o => o.tree < 0);
+  for (const o of free) {
+    o.r += (o.R - o.r) * Math.min(1, dt * 5);
+    if (o === held) {
+      const k = 1 - Math.exp(-dt * 45), x = o.x, y = o.y;
+      o.x = clamp(x + (o.tx - x) * k, o.r, W - o.r); o.y = clamp(y + (o.ty - y) * k, o.r, floor - o.r);
+      o.vx = clamp((o.x - x) / dt, -TOP_SPEED, TOP_SPEED); o.vy = clamp((o.y - y) / dt, -TOP_SPEED, TOP_SPEED); o.w *= .95;
+      continue;
+    }
+    o.vy += GRAVITY * dt; o.vx *= 1 - .12 * dt; o.vy *= 1 - .12 * dt;
+    o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.w * dt;
+    if (o.x < o.r) { o.x = o.r; o.vx = Math.abs(o.vx) * .72; o.w *= -.5; }
+    if (o.x > W - o.r) { o.x = W - o.r; o.vx = -Math.abs(o.vx) * .72; o.w *= -.5; }
+    if (o.y < o.r) { o.y = o.r; o.vy = Math.abs(o.vy) * .6; }
+    if (o.y > floor - o.r) {
+      o.y = floor - o.r; o.vy = o.vy > 90 ? -o.vy * .48 : 0;
+      o.vx *= Math.exp(-1.5 * dt); if (Math.abs(o.vx) < 4) o.vx = 0;
+      o.w += (o.vx / o.r - o.w) * Math.min(1, dt * 25);
+    }
+  }
+  for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+    const a = free[i], b = free[j], dx = b.x - a.x, dy = b.y - a.y, gap = a.r + b.r, d2 = dx * dx + dy * dy;
+    if (d2 >= gap * gap || !d2) continue;
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ma = a === held ? 0 : 1 / (a.r * a.r), mb = b === held ? 0 : 1 / (b.r * b.r), m = ma + mb;
+    const fix = Math.max(0, gap - d - .3) * .7 / m;
+    a.x -= nx * fix * ma; a.y -= ny * fix * ma; b.x += nx * fix * mb; b.y += ny * fix * mb;
+    const hit = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (hit < 0) { const k = -hit * (hit < -90 ? 1.5 : 1) / m; a.vx -= nx * k * ma; a.vy -= ny * k * ma; b.vx += nx * k * mb; b.vy += ny * k * mb; }
+  }
+  // a pile must not push anyone through the ground or the sides
+  for (const o of free) { o.x = clamp(o.x, o.r, W - o.r); o.y = clamp(o.y, o.r, floor - o.r); }
+}
+
+const moving = () => held || shaken || trees.some(t => Math.abs(t.v) + Math.abs(t.s) > .004) || oranges.some(o => o.tree < 0 && (Math.abs(o.vx) + Math.abs(o.vy) > 5 || o.y < floor - o.r - 1 && !o.vy));
 
 function tick(time) {
   began ||= time;
   if (done < queue.length) stroke(Math.ceil(queue.length * (time - began) / 1600));
-  if (scrollY < H) wind(time);
-  frame = requestAnimationFrame(tick);
+  if (scrollY < H) {
+    const dt = Math.min(.05, (time - last) / 1000 || 0), n = Math.ceil(dt * 120);
+    for (let i = 0; i < n; i++) step(dt / n);
+    // ripe ones let go by themselves, until there are enough in the grass
+    if (shown && !still.matches && time > nextDrop) {
+      const hanging = oranges.filter(o => o.tree >= 0);
+      if (nextDrop && hanging.length && oranges.length - hanging.length < (W < 700 ? 7 : 13)) drop(hanging[Math.random() * hanging.length | 0]);
+      nextDrop = time + (nextDrop ? 1500 + Math.random() * 4500 : 500);
+    }
+    wind(still.matches ? 0 : time);
+  }
+  last = time;
+  // with reduced motion, only run while the visitor is playing
+  frame = still.matches && !moving() ? 0 : requestAnimationFrame(tick);
 }
 
 function start(animate) {
   cancelAnimationFrame(frame);
   compose(); done = began = 0;
   if (!animate || still.matches) stroke(queue.length);
-  still.matches ? wind(0) : frame = requestAnimationFrame(tick);
+  frame = 0; still.matches ? wind(0) : frame = requestAnimationFrame(tick);
 }
 
 function size() {
   const box = paint.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.5);
-  W = box.width; H = box.height;
+  W = box.width; H = box.height; oranges = []; held = shaken = null;
   for (const c of [paint, grass]) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
 }
 
@@ -127,8 +238,60 @@ function scene() {
   const css = getComputedStyle(root), c = n => css.getPropertyValue('--' + n).trim(), all = (n, k) => Array.from({ length: k }, (_, i) => c(`${n}-${i + 1}`));
   S = { sky: all('sky', 4), glow: c('glow'), far: c('hill-far'), near: c('hill-near'), field: all('field', 2), leaf: all('leaf', 2), trunk: c('trunk'),
         fruit: c('fruit'), pith: c('pith'), flesh: all('flesh', 2), rind: c('rind'), bloom: all('bloom', 3) };
+  shade = G.createRadialGradient(9, -11, 4, 0, 0, 31);
+  shade.addColorStop(0, 'rgba(255, 245, 215, .38)'); shade.addColorStop(.45, 'rgba(255, 245, 215, 0)'); shade.addColorStop(1, 'rgba(90, 25, 0, .3)');
+  lettering('ink', c('ink'), c('link'), .5);
+  lettering('name', c('link'), c('flesh-1'), .55);
   start(true);
 }
+
+// The headline is filled with strokes too. `most` is how far a stroke may drift towards the second colour.
+function lettering(part, base, accent, most) {
+  const title = document.querySelector('.hello h1'), from = rgb(base), to = rgb(accent), mark = queue.length;
+  seed = part.length;
+  for (let y = -4; y < 216; y += 7) for (let x = -10; x < 430; x += 17) dab(x + rnd() * 17, y + rnd() * 7, -.35 + rnd() * .3, 40, 10, mix(from, to, rnd() ** 2 * most), 12);
+  title.children[part === 'ink' ? 0 : 1].style.backgroundImage = `url(${picture(queue.splice(mark), 0, 0, 420, 210).c.toDataURL()})`;
+  title.classList.add('painted');
+}
+
+// --- picking, throwing and shaking ---
+const hero = paint.parentElement;
+const spot = e => { const b = paint.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+function orangeAt([x, y], extra) {
+  let best = null, near = Infinity;
+  for (const o of oranges) { const d = Math.hypot(o.x - x, o.y - y) - o.r - extra; if (d < 0 && d < near) { near = d; best = o; } }
+  return best;
+}
+const treeAt = ([x, y]) => trees.findLast(t => Math.hypot((x - t.x) / t.q, (y - t.cy) / (t.q * .95)) < 1.05 || Math.abs(x - t.x) < t.q * .25 && y > t.cy && y < t.base);
+const busy = e => e.target.closest('a, button');
+
+hero.addEventListener('pointerdown', e => {
+  if (e.button || busy(e) || held || shaken) return;
+  const p = spot(e), o = orangeAt(p, e.pointerType === 'touch' ? 16 : 5), t = !o && treeAt(p);
+  if (!o && !t) return;
+  if (o) { o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; }
+  trail = [[e.timeStamp, ...p]];
+  hero.setPointerCapture(e.pointerId); hero.classList.add('holding');
+  if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+});
+hero.addEventListener('pointermove', e => {
+  const p = spot(e);
+  if (held) { [held.tx, held.ty] = p; trail.push([e.timeStamp, ...p]); trail = trail.filter(s => e.timeStamp - s[0] < 90); }
+  else if (shaken) shaken.x = p[0];
+  else hero.style.cursor = !busy(e) && (orangeAt(p, 5) || treeAt(p)) ? 'grab' : '';
+});
+function release(e) {
+  if (held) {
+    const a = trail[0], b = trail.at(-1), t = (b[0] - a[0]) / 1000, fresh = e.timeStamp - b[0] < 70 && t > .004;
+    held.vx = fresh ? clamp((b[1] - a[1]) / t, -TOP_SPEED, TOP_SPEED) : 0; held.vy = fresh ? clamp((b[2] - a[2]) / t, -TOP_SPEED, TOP_SPEED) : 0;
+    held.w = held.vx / held.r * .5;
+  }
+  held = shaken = null; hero.classList.remove('holding');
+}
+hero.addEventListener('pointerup', release);
+hero.addEventListener('pointercancel', release);
+// on phones, holding an orange should not scroll the page
+hero.addEventListener('touchstart', e => { if (!busy(e) && orangeAt(spot(e.touches[0]), 16)) e.preventDefault(); }, { passive: false });
 
 addEventListener('pointermove', e => { pointer = e.clientX; });
 document.addEventListener('pointerleave', () => { pointer = -1e4; });

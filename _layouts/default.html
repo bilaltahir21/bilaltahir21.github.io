@@ -27,7 +27,7 @@
   <nav aria-label="Main">
     <a href="/blog/"{% if page.url contains '/blog/' %} aria-current="page"{% endif %}>Blog</a>
     <a href="/resume/"{% if page.url == '/resume/' %} aria-current="page"{% endif %}>Resume</a>
-    <button class="scene" type="button" aria-label="Switch between morning and dusk"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    <button class="scene" type="button" aria-label="Dark mode" aria-keyshortcuts="d" title="Dark mode (D)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
   </nav>
 </header>
 {{ content }}
@@ -36,11 +36,16 @@
   <p><a href="https://github.com/bilaltahir21">GitHub</a> <a href="https://www.linkedin.com/in/bilaltahir2178/">LinkedIn</a></p>
 </footer>
 <script>
-  document.querySelector('.scene').addEventListener('click', () => {
+  function toggleScene() {
     const root = document.documentElement, next = root.dataset.scene === 'dusk' ? 'morning' : 'dusk';
     root.dataset.scene = next;
     try { localStorage.scene = next } catch {}
     dispatchEvent(new Event('scenechange'));
+  }
+  document.querySelector('.scene').addEventListener('click', toggleScene);
+  // D switches dark mode, but not while typing or as part of a shortcut such as Cmd+D
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 'd' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.('input, textarea, select, [contenteditable]')) toggleScene();
   });
 </script>
 </body>
