@@ -6,7 +6,7 @@ const P = paint.getContext('2d'), U = sunny.getContext('2d'), L = ground.getCont
 const TAU = Math.PI * 2, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
 let W, H, S, queue = [], blades = [], frame = 0, done = 0, began = 0, pointer = -1e4, seed;
-let trees = [], oranges = [], sprite, shade, floor, held = null, shaken = null, trail = [], last = 0, nextDrop = 0, shown = false;
+let trees = [], oranges = [], sprite, shade, floor, full, held = null, shaken = null, trail = [], last = 0, nextDrop = 0, shown = false;
 let sun, land = 0, rising = 0, risen = false;
 const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const css = (c, j = 0) => { const d = (rnd() - .5) * j; return `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, v + d)))).join()})`; };
@@ -73,26 +73,39 @@ function compose() {
   }
   // grove, far rows first
   const u = Math.min(W, H * 1.5);
-  for (const [row, count, size] of [[.015, 15, .021], [.05, 9, .036], [.115, 5, .066]])
-    for (let i = 0; i < (phone ? Math.ceil(count * .55) : count); i++) {
-      const n = phone ? Math.ceil(count * .55) : count, q = u * size * (phone ? 1.5 : 1) * (.85 + rnd() * .3);
-      const x = W * (i + .25 + rnd() * .5) / n, base = hy + H * row, cy = base - q * 1.25, mark = queue.length;
+  // plan from the front row back, putting each further tree where the nearer ones hide it least
+  const plan = [];
+  for (const [lane, row, count, size] of [[2, .115, 5, .066], [1, .05, 6, .036], [0, .015, 8, .021]]) {
+    const n = phone ? Math.ceil(count * .55) : count;
+    for (let i = 0; i < n; i++) {
+      const q = u * size * (phone ? 1.5 : 1) * (.85 + rnd() * .3), base = hy + H * row;
+      // how much of a tree standing at x would show, from 0 to 1
+      const seen = x => { let n = 0; for (let k = 0; k < 40; k++) { const a = k * 2.4, d = Math.sqrt((k + .5) / 40) * q, px = x + Math.cos(a) * d, py = base - q * 1.25 + Math.sin(a) * d; n += px > 0 && px < W && !plan.some(p => Math.hypot((px - p.x) / p.q, (py - p.base + p.q * 1.25) / (p.q * .95)) < 1.05); } return n / 40; };
+      let x = W * (i + .25 + rnd() * .5) / n;
+      if (lane < 2) for (let a = 0; a < 60; a++) { const other = q + rnd() * (W - 2 * q); if (seen(other) > seen(x)) x = other; }
+      if (lane < 2 && seen(x) < .35) continue; // no visible spot left, so leave it out
+      plan.push({ lane, x, q, base });
+    }
+  }
+  for (const { lane, x, q, base } of plan.reverse()) {
+      const cy = base - q * 1.25, mark = queue.length;
       for (let j = 0; j < 14; j++) dab(x + (rnd() - .5) * q * .22, base - rnd() * q * .7, -Math.PI / 2, q * .4, q * .1, C.trunk, 24);
       for (let j = 0; j < 24; j++) { const a = rnd() * TAU, d = rnd() * .6; dab(x + Math.cos(a) * d * q, cy + Math.sin(a) * d * q * .8, a, q * .4, q * .4, C.leaf[0], 14); }
       for (let j = 0; j < 150; j++) {
         const a = rnd() * TAU, d = Math.sqrt(rnd()), ox = Math.cos(a) * d, oy = Math.sin(a) * d;
         dab(x + ox * q, cy + oy * q * .85, a + 1.2, q * .32, q * .15, mix(C.leaf[0], C.leaf[1], .5 - oy * .5 + ox * (x < sx ? .25 : -.25)), 22);
       }
-      const live = row === .115, spots = Array.from({ length: 13 }, () => { const a = rnd() * TAU, d = Math.sqrt(rnd()) * .85; return [x + Math.cos(a) * d * q, cy + Math.sin(a) * d * q * .85]; });
-      if (live) trees.push({ x, cy, base, q, s: 0, v: 0, spots, art: picture(queue.splice(mark), x - q * 1.5, cy - q * 1.4, q * 3, base - cy + q * 1.7) });
-      else for (const [fx, fy] of spots) dab(fx, fy, 0, .5, q * .17, C.fruit, 30);
+      const spots = Array.from({ length: 13 }, () => { const a = rnd() * TAU, d = Math.sqrt(rnd()) * .85; return [x + Math.cos(a) * d * q, cy + Math.sin(a) * d * q * .85]; });
+      trees.push({ lane, x, cy, base, q, s: 0, v: 0, spots, art: picture(queue.splice(mark), x - q * 1.5, cy - q * 1.4, q * 3, base - cy + q * 1.7) });
     }
-  // oranges: thirteen hanging on each front tree, a few already in the grass
+  // oranges: thirteen hanging on each tree, a few already in the grass.
+  // Lanes 0 and 1 are the trees further back, whose oranges stay small and land beside them. Lane 2 is the front.
   floor = hy + (H - hy) * .8;
   const R = Math.max(17, Math.min(25, Math.min(W, H) * .029)), big = () => R * (.88 + rnd() * .24);
+  full = R;
   if (!oranges.length) {
-    trees.forEach((t, tree) => t.spots.forEach(([hx, hy]) => oranges.push({ tree, hx, hy, x: hx, y: hy, vx: 0, vy: 0, a: rnd() - .5, w: 0, r: t.q * .1, R: big() })));
-    for (let i = 0, n = phone ? 3 : 6; i < n; i++) { const r = big(); oranges.push({ tree: -1, x: W * (i + .2 + rnd() * .6) / n, y: floor - r, vx: 0, vy: 0, a: rnd() * TAU, w: 0, r, R: r }); }
+    trees.forEach((t, tree) => t.spots.forEach(([hx, hy]) => oranges.push({ tree, lane: t.lane, hx, hy, x: hx, y: hy, vx: 0, vy: 0, a: rnd() - .5, w: 0, r: t.q * .1, R: t.lane === 2 ? big() : t.q * .115, floor: t.lane === 2 ? floor : t.base + t.q * (rnd() * .25) })));
+    for (let i = 0, n = phone ? 3 : 6; i < n; i++) { const r = big(); oranges.push({ tree: -1, lane: 2, floor, x: W * (i + .2 + rnd() * .6) / n, y: floor - r, vx: 0, vy: 0, a: rnd() * TAU, w: 0, r, R: r }); }
   }
   const mark2 = queue.length;
   for (let i = 0; i < 170; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * 27; dab(Math.cos(a) * d, Math.sin(a) * d, a + 1.57, 15, 7, mix(C.fruit, C.flesh[1], rnd() * .55), 14); }
@@ -152,16 +165,22 @@ function wind(time) {
   const fade = done >= queue.length ? 1 : clamp((done / queue.length - .8) * 5, 0, 1);
   if (fade === 1) shown = true;
   G.globalAlpha = fade;
-  trees.forEach((t, i) => {
-    t.lean = t.s + (still.matches ? 0 : Math.sin(time / 1500 + i * 1.7) * .008);
-    G.save(); G.transform(1, 0, -t.lean, 1, t.lean * t.base, 0); G.drawImage(t.art.c, t.art.x, t.art.y, t.art.w, t.art.h); G.restore();
-  });
-  for (const o of oranges) if (o.tree >= 0) { o.x = o.hx + trees[o.tree].lean * (trees[o.tree].base - o.hy); o.y = o.hy; drawOrange(o); }
+  for (let lane = 0; lane < 3; lane++) {
+    trees.forEach((t, i) => {
+      if (t.lane !== lane) return;
+      t.lean = t.s + (still.matches ? 0 : Math.sin(time / 1500 + i * 1.7) * .008);
+      G.save(); G.transform(1, 0, -t.lean, 1, t.lean * t.base, 0); G.drawImage(t.art.c, t.art.x, t.art.y, t.art.w, t.art.h); G.restore();
+    });
+    for (const o of oranges) if (o.lane === lane) {
+      if (o.tree >= 0) { o.x = o.hx + trees[o.tree].lean * (trees[o.tree].base - o.hy); o.y = o.hy; drawOrange(o); }
+      else if (lane < 2) drawOrange(o);
+    }
+  }
   G.globalAlpha = 1;
   let fruit = false;
   const loose = () => {
     fruit = true; G.globalAlpha = shown ? 1 : fade;
-    const free = oranges.filter(o => o.tree < 0);
+    const free = oranges.filter(o => o.tree < 0 && o.lane === 2);
     for (const o of free) {
       const up = Math.max(0, 1 - (floor - o.r - o.y) / (H * .5));
       G.fillStyle = `rgba(10, 14, 8, ${.4 * up * up})`; G.beginPath(); G.ellipse(o.x, floor, o.r * (1.5 - up * .45), o.r * .28, 0, 0, TAU); G.fill();
@@ -199,23 +218,25 @@ function step(dt) {
     o.r += (o.R - o.r) * Math.min(1, dt * 5);
     if (o === held) {
       const k = 1 - Math.exp(-dt * 45), x = o.x, y = o.y;
-      o.x = clamp(x + (o.tx - x) * k, o.r, W - o.r); o.y = clamp(y + (o.ty - y) * k, o.r, floor - o.r);
+      o.x = clamp(x + (o.tx - x) * k, o.r, W - o.r); o.y = clamp(y + (o.ty - y) * k, o.r, o.floor - o.r);
       o.vx = clamp((o.x - x) / dt, -TOP_SPEED, TOP_SPEED); o.vy = clamp((o.y - y) / dt, -TOP_SPEED, TOP_SPEED); o.w *= .95;
       continue;
     }
-    o.vy += GRAVITY * dt; o.vx *= 1 - .12 * dt; o.vy *= 1 - .12 * dt;
+    o.vy += GRAVITY * Math.max(.3, o.R / full) * dt; o.vx *= 1 - .12 * dt; o.vy *= 1 - .12 * dt;
     o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.w * dt;
     if (o.x < o.r) { o.x = o.r; o.vx = Math.abs(o.vx) * .72; o.w *= -.5; }
     if (o.x > W - o.r) { o.x = W - o.r; o.vx = -Math.abs(o.vx) * .72; o.w *= -.5; }
     if (o.y < o.r) { o.y = o.r; o.vy = Math.abs(o.vy) * .6; }
-    if (o.y > floor - o.r) {
-      o.y = floor - o.r; o.vy = o.vy > 90 ? -o.vy * .48 : 0;
+    if (o.y > o.floor - o.r) {
+      o.y = o.floor - o.r; o.vy = o.vy > 90 ? -o.vy * .48 : 0;
       o.vx *= Math.exp(-1.5 * dt); if (Math.abs(o.vx) < 4) o.vx = 0;
       o.w += (o.vx / o.r - o.w) * Math.min(1, dt * 25);
     }
   }
   for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
-    const a = free[i], b = free[j], dx = b.x - a.x, dy = b.y - a.y, gap = a.r + b.r, d2 = dx * dx + dy * dy;
+    const a = free[i], b = free[j];
+    if (a.lane !== b.lane) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, gap = a.r + b.r, d2 = dx * dx + dy * dy;
     if (d2 >= gap * gap || !d2) continue;
     const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ma = a === held ? 0 : 1 / (a.r * a.r), mb = b === held ? 0 : 1 / (b.r * b.r), m = ma + mb;
     const fix = Math.max(0, gap - d - .3) * .7 / m;
@@ -224,10 +245,10 @@ function step(dt) {
     if (hit < 0) { const k = -hit * (hit < -90 ? 1.5 : 1) / m; a.vx -= nx * k * ma; a.vy -= ny * k * ma; b.vx += nx * k * mb; b.vy += ny * k * mb; }
   }
   // a pile must not push anyone through the ground or the sides
-  for (const o of free) { o.x = clamp(o.x, o.r, W - o.r); o.y = clamp(o.y, o.r, floor - o.r); }
+  for (const o of free) { o.x = clamp(o.x, o.r, W - o.r); o.y = clamp(o.y, o.r, o.floor - o.r); }
 }
 
-const moving = () => held || shaken || trees.some(t => Math.abs(t.v) + Math.abs(t.s) > .004) || oranges.some(o => o.tree < 0 && (Math.abs(o.vx) + Math.abs(o.vy) > 5 || o.y < floor - o.r - 1 && !o.vy));
+const moving = () => held || shaken || trees.some(t => Math.abs(t.v) + Math.abs(t.s) > .004) || oranges.some(o => o.tree < 0 && (Math.abs(o.vx) + Math.abs(o.vy) > 5 || o.y < o.floor - o.r - 1 && !o.vy));
 
 function tick(time) {
   began ||= time;
@@ -243,7 +264,7 @@ function tick(time) {
     // ripe ones let go by themselves, until there are enough in the grass
     if (shown && !still.matches && time > nextDrop) {
       const hanging = oranges.filter(o => o.tree >= 0);
-      if (nextDrop && hanging.length && oranges.length - hanging.length < (W < 700 ? 7 : 13)) drop(hanging[Math.random() * hanging.length | 0]);
+      if (nextDrop && hanging.length && oranges.length - hanging.length < (W < 700 ? 10 : 20)) drop(hanging[Math.random() * hanging.length | 0]);
       nextDrop = time + (nextDrop ? 1500 + Math.random() * 4500 : 500);
     }
     wind(still.matches ? 0 : time);
@@ -293,7 +314,10 @@ const hero = paint.parentElement;
 const spot = e => { const b = paint.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 function orangeAt([x, y], extra) {
   let best = null, near = Infinity;
-  for (const o of oranges) { const d = Math.hypot(o.x - x, o.y - y) - o.r - extra; if (d < 0 && d < near) { near = d; best = o; } }
+  const cover = treeAt([x, y])?.lane ?? -1;
+  for (const o of oranges) {
+    if (o.lane < cover) continue;
+    const d = Math.hypot(o.x - x, o.y - y) - o.r - extra; if (d < 0 && d < near) { near = d; best = o; } }
   return best;
 }
 const treeAt = ([x, y]) => trees.findLast(t => Math.hypot((x - t.x) / t.q, (y - t.cy) / (t.q * .95)) < 1.05 || Math.abs(x - t.x) < t.q * .25 && y > t.cy && y < t.base);
@@ -303,7 +327,7 @@ hero.addEventListener('pointerdown', e => {
   if (e.button || busy(e) || held || shaken) return;
   const p = spot(e), o = orangeAt(p, e.pointerType === 'touch' ? 16 : 5), t = !o && treeAt(p);
   if (!o && !t) return;
-  if (o) { o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; }
+  if (o) { if (o.lane < 2) { o.lane = 2; o.floor = floor; o.R = full * (.88 + Math.random() * .24); } o.tree = -1; o.tx = p[0]; o.ty = p[1]; held = o; } else { shaken = { tree: t, from: p[0], x: p[0] }; t.v += 2.6; }
   trail = [[e.timeStamp, ...p]];
   hero.setPointerCapture(e.pointerId); hero.classList.add('holding');
   if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
