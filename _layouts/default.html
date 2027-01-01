@@ -1,87 +1,10 @@
 <!doctype html>
 <html lang="en" data-scene="morning">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-{% if page.hidden or site.launched != true %}<meta name="robots" content="noindex">{% endif %}
-{% assign heading = page.title | default: site.title %}
-{% if page.seo_title %}{% assign full = page.seo_title %}{% elsif page.title %}{% assign full = page.title | append: " | " | append: site.title %}{% else %}{% assign full = site.title %}{% endif %}
-{% assign about = page.description %}{% if about == nil and page.layout == "post" %}{% assign about = page.excerpt | strip_html | normalize_whitespace | truncate: 155 %}{% endif %}{% assign about = about | default: site.description %}
-<title>{{ full | escape }}</title>
-<meta name="description" content="{{ about | escape }}">
-<link rel="canonical" href="{{ page.url | absolute_url }}">
-<meta property="og:type" content="{% if page.layout == "post" %}article{% else %}website{% endif %}">
-<meta property="og:site_name" content="peelku">
-<meta property="og:title" content="{{ page.seo_title | default: heading | escape }}">
-<meta property="og:description" content="{{ about | escape }}">
-<meta property="og:url" content="{{ page.url | absolute_url }}">
-<meta property="og:image" content="{{ page.image | default: '/og.jpg' | absolute_url }}">
-{% unless page.image %}<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A painted orange grove with the words Hi, I'm Bilal">
-{% endunless %}{% if page.layout == "post" %}<meta property="article:published_time" content="{{ page.date | date_to_xmlschema }}">
-{% endif %}<meta name="author" content="Muhammad Bilal Tahir">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="alternate" type="application/atom+xml" title="{{ site.title | escape }}" href="/feed.xml">
-<link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="icon" href="/assets/slice.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<style>
-{% include site.css %}</style>
-<script>
-  let saved; try { saved = localStorage.scene } catch {}
-  document.documentElement.dataset.scene = ['morning', 'dusk'].includes(saved) ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dusk' : 'morning';
-</script>
-{% unless page.hidden %}{% include about.json.html %}{% endunless %}
-</head>
-<body class="{{ page.class }}">
+{% include head.html %}
+<body class="{{ page.class | default: layout.class }}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <a class="name" href="/"><img src="/assets/slice.svg" alt="" width="28" height="28">peelku</a>
-  <nav aria-label="Main">
-    <a href="/blog/"{% if page.url contains '/blog/' %} aria-current="page"{% endif %}>Blog</a>
-    <a href="/resume/"{% if page.url == '/resume/' %} aria-current="page"{% endif %}>Resume</a>
-    <button class="icon" type="button" data-games aria-label="Games" aria-keyshortcuts="g" title="Games (G)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 4.9 4.1l.6 3.6a2.6 2.6 0 0 1-4.5 2.2L16 15H8l-2 1.9a2.6 2.6 0 0 1-4.5-2.2l.6-3.6A5 5 0 0 1 7 7zM8 9.5v3M6.5 11h3M15 10h.01M17.5 12h.01"/></svg></button>
-    <button class="mute icon" type="button" aria-label="Sound" aria-pressed="true" aria-keyshortcuts="m" title="Sound (M)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="on"><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></g><path class="off" d="M16 9.5l5 5m0-5l-5 5"/></svg></button>
-    <button class="scene icon" type="button" aria-label="Dark mode" aria-keyshortcuts="d" title="Dark mode (D)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
-  </nav>
-</header>
+{% include header.html %}
 {{ content }}
-<script src="/assets/sound.js?v={{ site.time | date: '%s' }}"></script>
-<script>
-  function toggleScene() {
-    const root = document.documentElement, next = root.dataset.scene === 'dusk' ? 'morning' : 'dusk';
-    root.dataset.scene = next;
-    try { localStorage.scene = next } catch {}
-    window.sound?.(next);
-    dispatchEvent(new Event('scenechange'));
-  }
-  document.querySelector('.scene').addEventListener('click', toggleScene);
-  // Stop pull-to-refresh. CSS covers normal browsers, but in-app ones (Instagram, LinkedIn and so on) need the drag itself cancelled.
-  let fromX = 0, fromY = 0, panel = null;
-  addEventListener('touchstart', e => { [fromX, fromY] = [e.touches[0].clientX, e.touches[0].clientY]; panel = e.target.closest?.('.games'); }, { passive: true });
-  addEventListener('touchmove', e => {
-    const down = e.touches[0].clientY - fromY, top = panel ? panel.scrollTop : scrollY;
-    if (e.cancelable && e.touches.length === 1 && top <= 0 && down > 0 && down >= Math.abs(e.touches[0].clientX - fromX)) e.preventDefault();
-  }, { passive: false });
-  // Fetch the other pages ahead of time, so opening them is instant: the menu ones once this page is idle, the rest when pointed at.
-  const ready = new Set([location.pathname]);
-  const warm = a => {
-    if (!a || a.origin !== location.origin || !a.pathname.endsWith('/') || ready.has(a.pathname) || navigator.connection?.saveData) return;
-    ready.add(a.pathname); fetch(a.pathname, { priority: 'low' }).catch(() => ready.delete(a.pathname));
-  };
-  addEventListener('load', () => setTimeout(() => document.querySelectorAll('.top a').forEach(warm), 1500));
-  for (const t of ['pointerover', 'touchstart', 'focusin']) addEventListener(t, e => warm(e.target.closest?.('a')), { passive: true });
-  const openGames = () => import("/assets/games.js?v={{ site.time | date: '%s' }}").then(m => m.toggle());
-  document.querySelectorAll('[data-games]').forEach(b => b.addEventListener('click', openGames));
-  // D switches dark mode, M mutes and G opens the games, but not while typing or as part of a shortcut such as Cmd+D
-  addEventListener('keydown', e => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-    if (e.key.toLowerCase() === 'd') toggleScene();
-    if (e.key.toLowerCase() === 'g') openGames();
-    if (e.key.toLowerCase() === 'm') toggleSound();
-  });
-</script>
-{% if site.stats != "" %}<script data-goatcounter="https://{{ site.stats }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-{% endif %}</body>
+{% include scripts.html %}
+</body>
 </html>

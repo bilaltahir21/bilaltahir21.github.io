@@ -1,0 +1,34 @@
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% if page.hidden or site.launched != true %}<meta name="robots" content="noindex">{% endif %}
+{% assign heading = page.title | default: site.title %}
+{% if page.seo_title %}{% assign full = page.seo_title %}{% elsif page.title %}{% assign full = page.title | append: " | " | append: site.title %}{% else %}{% assign full = site.title %}{% endif %}
+{% assign about = page.description %}{% if about == nil and page.layout == "post" %}{% assign about = page.excerpt | strip_html | normalize_whitespace | truncate: 155 %}{% endif %}{% assign about = about | default: site.description %}
+<title>{{ full | escape }}</title>
+<meta name="description" content="{{ about | escape }}">
+<link rel="canonical" href="{{ page.url | absolute_url }}">
+<meta property="og:type" content="{% if page.layout == "post" %}article{% else %}website{% endif %}">
+<meta property="og:site_name" content="peelku">
+<meta property="og:title" content="{{ page.seo_title | default: heading | escape }}">
+<meta property="og:description" content="{{ about | escape }}">
+<meta property="og:url" content="{{ page.url | absolute_url }}">
+<meta property="og:image" content="{{ page.image | default: '/assets/img/og.jpg' | absolute_url }}">
+{% unless page.image %}<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A painted orange grove with the words Hi, I'm Bilal">
+{% endunless %}{% if page.layout == "post" %}<meta property="article:published_time" content="{{ page.date | date_to_xmlschema }}">
+{% endif %}<meta name="author" content="Muhammad Bilal Tahir">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/atom+xml" title="{{ site.title | escape }}" href="/feed.xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/img/slice.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+{% include site.css %}</style>
+<script>
+  let saved; try { saved = localStorage.scene } catch {}
+  document.documentElement.dataset.scene = ['morning', 'dusk'].includes(saved) ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dusk' : 'morning';
+</script>
+{% unless page.hidden %}{% include structured-data.html %}{% endunless %}
+</head>

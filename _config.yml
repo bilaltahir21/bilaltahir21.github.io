@@ -6,7 +6,7 @@ permalink: /blog/:title/
 launched: true
 # GoatCounter site code, such as peelku. Empty means no visitor stats.
 stats: "peelku"
-exclude: [CLAUDE.md, README.md, Gemfile, Gemfile.lock]
+exclude: [CLAUDE.md, README.md, LICENSE, Gemfile, Gemfile.lock]
 defaults:
   - scope: { path: "", type: posts }
     values: { layout: post }

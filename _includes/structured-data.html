@@ -40,7 +40,7 @@
       "description": {{ about | jsonify }},
       "url": {{ page.url | absolute_url | jsonify }},
       "mainEntityOfPage": {{ page.url | absolute_url | jsonify }},
-      "image": {{ page.image | default: "/og.jpg" | absolute_url | jsonify }},
+      "image": {{ page.image | default: "/assets/img/og.jpg" | absolute_url | jsonify }},
       "datePublished": {{ page.date | date_to_xmlschema | jsonify }},
       "dateModified": {{ page.updated | default: page.date | date_to_xmlschema | jsonify }},
       "author": { "@id": "https://peelku.com/#bilal" },

@@ -1,7 +1,7 @@
 <a href="https://peelku.com">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://peelku.com/assets/banner-dusk.svg">
-    <img src="https://peelku.com/assets/banner-morning.svg" width="100%" alt="Hi, I'm Bilal. An orange rises over a painted orange grove and peels itself.">
+    <source media="(prefers-color-scheme: dark)" srcset="https://peelku.com/assets/img/banner-dusk.svg">
+    <img src="https://peelku.com/assets/img/banner-morning.svg" width="100%" alt="Hi, I'm Bilal. An orange rises over a painted orange grove and peels itself.">
   </picture>
 </a>
 
@@ -27,7 +27,7 @@ The grove is painted stroke by stroke in the browser. It is plain JavaScript on 
 
 Everything works by touch too. If your device asks for reduced motion, the scene stays still until you play with it.
 
-## Run it on your computer
+## Development
 
 You need Ruby 3 and Bundler.
 
@@ -57,14 +57,29 @@ Push to `main` and GitHub Pages publishes it. The blog list, sitemap and RSS fee
 
 ## Where things are
 
-| File | What is in it |
-|---|---|
-| `index.html`, `resume.html`, `blog/` | The pages |
-| `assets/grove.js` | The painting, physics, animals and weather |
-| `assets/games.js` | The games, loaded only when opened |
-| `assets/sound.js` | Every sound, made in the browser |
-| `_includes/site.css` | All styles, and the one colour palette the painting also uses |
-| `_layouts/` | The page and post templates |
+```
+├── index.html            Home page
+├── resume.html           Resume
+├── blog/                 List of posts
+├── _posts/               Blog posts, one Markdown file each
+├── 404.html              Page not found
+├── _layouts/             Page templates: default, grove and post
+├── _includes/            Shared parts: head, header, scripts, grove, structured data
+│   └── site.css          All styles, and the one colour palette the painting also uses
+├── assets/
+│   ├── js/
+│   │   ├── site.js       Dark mode, shortcuts and fast page changes, on every page
+│   │   ├── grove.js      The painting, physics, animals and weather
+│   │   ├── games.js      The games, loaded only when opened
+│   │   └── sound.js      Every sound, made in the browser
+│   └── img/              Icon, link preview and GitHub banners
+├── feed.xml              RSS feed
+├── sitemap.xml
+├── robots.txt
+└── _config.yml           Site settings
+```
+
+Styles are built into each page instead of being a separate file, so pages appear sooner.
 
 ## How it is hosted
 
@@ -73,3 +88,7 @@ Built with [Jekyll](https://jekyllrb.com) and hosted on [GitHub Pages](https://p
 ## Contact
 
 [hello@peelku.com](mailto:hello@peelku.com) or [LinkedIn](https://www.linkedin.com/in/bilaltahir2178/)
+
+## License
+
+All rights reserved. You are welcome to read the code, but not to use or copy it without my permission. See [LICENSE](LICENSE).
