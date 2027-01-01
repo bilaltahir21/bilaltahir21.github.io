@@ -26,7 +26,8 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/slice.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/assets/site.css?v={{ site.time | date: '%s' }}">
+<style>
+{% include site.css %}</style>
 <script>
   let saved; try { saved = localStorage.scene } catch {}
   document.documentElement.dataset.scene = ['morning', 'dusk'].includes(saved) ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dusk' : 'morning';
@@ -63,6 +64,14 @@
     const down = e.touches[0].clientY - fromY, top = panel ? panel.scrollTop : scrollY;
     if (e.cancelable && e.touches.length === 1 && top <= 0 && down > 0 && down >= Math.abs(e.touches[0].clientX - fromX)) e.preventDefault();
   }, { passive: false });
+  // Fetch the other pages ahead of time, so opening them is instant: the menu ones once this page is idle, the rest when pointed at.
+  const ready = new Set([location.pathname]);
+  const warm = a => {
+    if (!a || a.origin !== location.origin || !a.pathname.endsWith('/') || ready.has(a.pathname) || navigator.connection?.saveData) return;
+    ready.add(a.pathname); fetch(a.pathname, { priority: 'low' }).catch(() => ready.delete(a.pathname));
+  };
+  addEventListener('load', () => setTimeout(() => document.querySelectorAll('.top a').forEach(warm), 1500));
+  for (const t of ['pointerover', 'touchstart', 'focusin']) addEventListener(t, e => warm(e.target.closest?.('a')), { passive: true });
   const openGames = () => import("/assets/games.js?v={{ site.time | date: '%s' }}").then(m => m.toggle());
   document.querySelectorAll('[data-games]').forEach(b => b.addEventListener('click', openGames));
   // D switches dark mode, M mutes and G opens the games, but not while typing or as part of a shortcut such as Cmd+D
